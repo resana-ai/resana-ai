@@ -4,7 +4,7 @@
 
 <p align="center"><strong>From the first search to the first day.</strong></p>
 
-<p align="center"><a href="https://github.com/resana-ai/resana-core">Resana Core</a> · <a href="https://github.com/resana-ai/resana-ai#product-directory">17 products</a> · <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/agents.md">AI agents</a> · <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/interfaces.md">API and MCP</a></p>
+<p align="center"><a href="https://github.com/resana-ai/resana-core">Resana Core</a> · <a href="https://github.com/resana-ai/resana-ai#product-directory">17 products</a> · <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/agents.md">AI agents</a> · <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/deployment.md#deploy-kubernetes">Kubernetes</a> · <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/interfaces.md">API and MCP</a> · <a href="PACKAGES.md">Packages</a></p>
 
 Resana brings hiring teams and job seekers into the same process. A candidate chooses which résumé to share. A recruiter sees the evidence behind a decision. Both can ask an AI assistant to prepare the next step, and each stays in control of their own records.
 
@@ -120,6 +120,8 @@ Open [Core on port 8080](http://localhost:8080). Create a test organization, the
 
 ## Deploy the services you need
 
+Choose a version in the [package directory](PACKAGES.md). Each entry pairs a Helm chart with the exact image digests built from the same commit. Use the [release manifest](releases.json) to pin those versions in your deployment or open [GitHub Packages](https://github.com/orgs/resana-ai/packages) to inspect the registry.
+
 <p align="center">
 <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/deployment.md#deploy-kubernetes"><img src="assets/badges/kubernetes.svg" height="28" alt="Core Kubernetes workloads"></a>
 <a href="https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/deployment.md#deploy-kubernetes"><img src="assets/badges/helm.svg" height="28" alt="Helm"></a>
@@ -139,7 +141,7 @@ Open [Core on port 8080](http://localhost:8080). Create a test organization, the
 | [Flux](https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/deployment.md#deploy-flux) | Confirm which repository and revision reconcile the Helm release. |
 
 <p align="center">
-<a href="https://github.com/resana-ai/resana-core/blob/main/docs/releases.md"><img src="assets/badges/ghcr.svg" height="28" alt="GitHub Container Registry"></a>
+<a href="PACKAGES.md"><img src="assets/badges/ghcr.svg" height="28" alt="GitHub Container Registry"></a>
 <a href="https://github.com/resana-ai/resana-core/blob/main/docs/releases.md"><img src="assets/badges/signatures.svg" height="28" alt="Signature verification"></a>
 </p>
 

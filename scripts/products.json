@@ -1,0 +1,201 @@
+{
+  "resana-core": {
+    "area": "Core",
+    "name": "Resana Core",
+    "chart": "resana-core",
+    "images": {
+      "core": "resana-core"
+    }
+  },
+  "kadr": {
+    "area": "Hire",
+    "name": "Kadr",
+    "chart": "kadr",
+    "images": {
+      "api": "kadr/api",
+      "platform": "kadr/platform",
+      "intake": "kadr/intake",
+      "screening": "kadr/screening",
+      "publisher": "kadr/publisher",
+      "web": "kadr/web",
+      "careers": "kadr/careers"
+    }
+  },
+  "fori": {
+    "area": "Hire",
+    "name": "Fori",
+    "chart": "fori",
+    "images": {
+      "api": "fori/api",
+      "scheduler": "fori/scheduler",
+      "bot": "fori/bot",
+      "manager": "fori/manager",
+      "apply": "fori/apply"
+    }
+  },
+  "moaref": {
+    "area": "Hire",
+    "name": "Moaref",
+    "chart": "moaref",
+    "images": {
+      "api": "moaref/api",
+      "share": "moaref/share",
+      "web": "moaref/web"
+    }
+  },
+  "niroo": {
+    "area": "Hire",
+    "name": "Niroo",
+    "chart": "niroo",
+    "images": {
+      "api": "niroo/api",
+      "agent": "niroo/agent",
+      "chat": "niroo/chat",
+      "sourcing": "niroo/sourcing",
+      "identity": "niroo/identity",
+      "web": "niroo/web"
+    }
+  },
+  "ahanroba": {
+    "area": "Hire",
+    "name": "Ahanroba",
+    "chart": "ahanroba",
+    "images": {
+      "api": "ahanroba/api",
+      "search": "ahanroba/search",
+      "import": "ahanroba/import",
+      "agent": "ahanroba/agent",
+      "web": "ahanroba/web",
+      "core": "ahanroba/resana-core"
+    }
+  },
+  "pazir": {
+    "area": "Hire",
+    "name": "Pazira",
+    "chart": "pazira",
+    "images": {
+      "api": "pazir/api",
+      "journeys": "pazir/journeys",
+      "web": "pazir/web",
+      "portal": "pazir/portal"
+    }
+  },
+  "tik": {
+    "area": "Shared",
+    "name": "Tik",
+    "chart": "tik",
+    "images": {
+      "api": "tik/api",
+      "checks": "tik/checks",
+      "web": "tik/web",
+      "portal": "tik/portal"
+    }
+  },
+  "sohbat": {
+    "area": "Shared",
+    "name": "Sohbat",
+    "chart": "sohbat",
+    "images": {
+      "api": "sohbat/api",
+      "conductor": "sohbat/conductor",
+      "evaluator": "sohbat/evaluator",
+      "web": "sohbat/web",
+      "room": "sohbat/room"
+    }
+  },
+  "vaght": {
+    "area": "Shared",
+    "name": "Vaght",
+    "chart": "vaght",
+    "images": {
+      "api": "vaght/api",
+      "sync": "vaght/sync",
+      "web": "vaght/web"
+    }
+  },
+  "tavan": {
+    "area": "Shared",
+    "name": "Tavan",
+    "chart": "tavan",
+    "images": {
+      "api": "tavan/api",
+      "grader": "tavan/grader",
+      "sandbox": "tavan/sandbox",
+      "web": "tavan/web",
+      "player": "tavan/player"
+    }
+  },
+  "shafaf": {
+    "area": "Shared",
+    "name": "Shafaf",
+    "chart": "shafaf",
+    "images": {
+      "api": "shafaf/api",
+      "ingest": "shafaf/ingest",
+      "analytics": "shafaf/analytics",
+      "web": "shafaf/web"
+    }
+  },
+  "jaryan": {
+    "area": "Talent",
+    "name": "Jaryan",
+    "chart": "jaryan",
+    "images": {
+      "api": "jaryan/api",
+      "web": "jaryan/web",
+      "bot": "jaryan/bot",
+      "sources": "jaryan/sources",
+      "normalizer": "jaryan/normalizer",
+      "alerts": "jaryan/alerts"
+    }
+  },
+  "jooya": {
+    "area": "Talent",
+    "name": "Jooya",
+    "chart": "jooya",
+    "images": {
+      "api": "jooya/api",
+      "chat": "jooya/chat",
+      "agent": "jooya/agent",
+      "apply": "jooya/apply",
+      "browser": "jooya/browser",
+      "web": "jooya/web"
+    }
+  },
+  "vitrin": {
+    "area": "Talent",
+    "name": "Vitrin",
+    "chart": "vitrin",
+    "images": {
+      "api": "vitrin/api",
+      "web": "vitrin/web"
+    }
+  },
+  "masir": {
+    "area": "Talent",
+    "name": "Masir",
+    "chart": "masir",
+    "images": {
+      "api": "masir/api",
+      "web": "masir/web"
+    }
+  },
+  "separ": {
+    "area": "Talent",
+    "name": "Separ",
+    "chart": "separ",
+    "images": {
+      "api": "separ/api",
+      "web": "separ/web"
+    }
+  },
+  "tajrobe": {
+    "area": "Talent",
+    "name": "Tajrobe",
+    "chart": "tajrobe",
+    "images": {
+      "api": "tajrobe/api",
+      "web": "tajrobe/web"
+    }
+  }
+}
