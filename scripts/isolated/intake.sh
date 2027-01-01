@@ -22,9 +22,19 @@ checked=(
   apps/intake/src/kadr_intake/resume_fields.py apps/intake/tests/test_resume_fields.py
   apps/api/src/kadr_api/services/candidates.py apps/api/tests/integration/test_search.py
 )
+for file in \
+  apps/platform/src/kadr_platform/services/documents.py \
+  apps/platform/tests/unit/test_document_{raster,mobiles}.py \
+  apps/api/tests/unit/test_identity_contacts.py \
+  apps/api/tests/integration/test_identity_evidence.py \
+  packages/py-common/src/kadr_common/ocr_scan.py \
+  apps/intake/src/kadr_intake/image_{resume,contacts}.py \
+  apps/intake/tests/test_{work_forms,scan_reading}.py; do
+  if [[ -f "$file" ]]; then checked+=("$file"); fi
+done
 .venv/bin/ruff check "${checked[@]}"
 .venv/bin/ruff format --check "${checked[@]}"
-.venv/bin/mypy -p kadr_intake -p kadr_api
+.venv/bin/mypy -p kadr_intake -p kadr_api -p kadr_platform -p kadr_common
 
 # The integration fixture provisions its own databases and application roles.
 # A fresh loopback cluster replaces the test suite's Docker fallback.

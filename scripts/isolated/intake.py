@@ -28,6 +28,8 @@ INTEGRATION = tuple(
     f"apps/api/tests/integration/test_{target}"
     for target in (
         "candidate_merges.py",
+        "applicant_identity.py",
+        "contact_review.py",
         "namesake_review.py",
         "zip_receipts.py",
         "platform_documents.py::test_pdf_and_rtf_resumes_are_read",
@@ -156,6 +158,14 @@ def main():
     languages = subprocess.check_output(["tesseract", "--list-langs"], text=True).splitlines()
     if not {"eng", "fas"}.issubset(languages):
         raise RuntimeError("Tesseract requires both eng and fas")
+    unit = UNIT
+    integration = INTEGRATION
+    contacts = "apps/api/tests/unit/test_identity_contacts.py"
+    evidence = "apps/api/tests/integration/test_identity_evidence.py"
+    if (TREE / contacts).is_file() or (TREE / evidence).is_file():
+        # When this pair lands both halves are mandatory.
+        unit += (contacts,)
+        integration += (evidence,)
     receipt = {
         "repository": "resana-ai/kadr",
         "revision": revision,
@@ -165,8 +175,8 @@ def main():
         "tesseract": subprocess.check_output(["tesseract", "--version"], text=True).splitlines()[0],
         "languages_installed": ["eng", "fas"],
         "scope": "Public regression fixtures only. No corpus accuracy or capacity measurement.",
-        "unit": run_suite("unit", UNIT),
-        "integration": run_suite("integration", INTEGRATION),
+        "unit": run_suite("unit", unit),
+        "integration": run_suite("integration", integration),
         "finished": datetime.now(UTC).isoformat(),
     }
     (guides.OUT / "intake.json").write_text(json.dumps(receipt, indent=2) + "\n")

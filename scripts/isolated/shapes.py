@@ -1,4 +1,4 @@
-"""Describe contact layout problems in the public synthetic development split only."""
+"""Describe contact and work layout problems in the public synthetic development split only."""
 
 import re
 import unicodedata
@@ -41,19 +41,75 @@ def compare(a, b):
     return ",".join(changes)[:64]
 
 
+def scan_work(totals, document, expected, canonical):
+    from kadr_common.text import clean_fa, normalize_fa
+    from kadr_intake import resume_fields as reader
+
+    field = reader.resume_fields(document).get("experience")
+    actual = canonical("work", getattr(field, "value", None))
+    outcome = "missing" if actual is None else "exact" if actual == expected else "wrong"
+    source = "image" if "experience" in document.fields else "text"
+    totals["work_outcome"][outcome + " " + source] += 1
+    if outcome == "exact" or len(expected) != 1:
+        return
+    row = expected[0]
+    keys = ("role", "company", "start", "end")
+    if actual:
+        if isinstance(actual, list) and len(actual) == 1:
+            errors = [key for key, a, b in zip(keys, row, actual[0], strict=True) if a != b]
+            totals["work_errors"][" ".join(errors)] += 1
+        else:
+            totals["work_errors"]["multiple_or_invalid"] += 1
+
+    # This runs after receipt verification. Record only the presence of
+    # expected fields, never their contents or OCR lines.
+    lines = [clean_fa(line) for page in document.pages for line in page.splitlines() if line.strip()]
+    strings = [canonical("name", line) or "" for line in lines]
+    missing = [key for key, value in zip(keys, row, strict=True)
+               if not any(value in line for line in strings)]
+    totals["work_unread"][outcome + " " + (" ".join(missing) or "none")] += 1
+    normalized = [normalize_fa(line) for line in lines]
+    years = re.compile(r"(?<![0-9])(?:1[34]|19|20)[0-9]{2}(?![0-9])")
+    counts = [len(years.findall(line)) for line in normalized]
+    date = ("separate" if sum(counts) == 2 and 2 not in counts
+            else ("zero", "one", "pair", "many")[min(sum(counts), 3)])
+    totals["work_years"][outcome + " " + date] += 1
+    labels = (("role", reader._ROLES), ("company", reader._COMPANIES), ("dates", reader._PERIODS))
+    work = reader._work_lines(lines)
+    heading = any(reader._heading(line) in reader._HISTORY_KEYS for line in work)
+    absent = [key for key, names in labels if not any(reader._labeled(line, names) for line in work)]
+    if not heading:
+        absent.append("heading")
+    totals["work_absent_labels"][outcome + " " + (" ".join(absent) or "none")] += 1
+    if date == "pair":
+        line = normalized[counts.index(2)]
+        first, second = years.finditer(line)
+        middle = line[first.end():second.start()].strip()
+        gap = ("none" if not middle else "word" if middle.isalpha() else
+               "dash" if len(middle) == 1 and middle in "-‐‑–—−" else "other")
+        positions = ("leading" if not line[:first.start()].strip() else
+                     "trailing" if not line[second.end():].strip() else "embedded")
+        totals["work_date_layout"][outcome + " " + positions + " " + gap] += 1
+
+
 def collect(labels, inputs, prepared, canonical):
     from kadr_platform.services import documents
 
     totals = {key: Counter() for key in (
         "email_errors", "pdf_reader_email", "pdf_reader_phone", "missed_pdf_phone_lines",
         "email_lines", "missed_layout_phone_lines", "scan_contact", "pdf_direction",
+        "work_outcome", "work_errors", "work_unread", "work_years",
+        "work_absent_labels", "work_date_layout",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
+            if path.endswith(".jpg"):
+                totals["work_outcome"]["no_document"] += 1
             continue
         fields = item.document.fields
         correct = labels[path]
         if path.endswith(".jpg"):
+            scan_work(totals, item.document, correct["work"], canonical)
             for field in ("email", "phone"):
                 key = "mobile" if field == "phone" else field
                 found = canonical(key, getattr(fields.get(field), "value", None))
@@ -86,4 +142,4 @@ def collect(labels, inputs, prepared, canonical):
                         order = ("forward" if local in digits else
                                  "reverse" if local[::-1] in digits else "fragmented")
                         totals["pdf_direction"][key + ":" + order] += 1
-    return {k: dict(v.most_common(24)) for k, v in totals.items()}
+    return {k: dict(v.most_common(None if k.startswith("work_") else 24)) for k, v in totals.items()}

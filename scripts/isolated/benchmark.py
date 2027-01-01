@@ -433,6 +433,13 @@ async def verify(stack, recruiter, job, batches, received, labels, truth_pairs, 
             labels[a]["name"] == labels[b]["name"] for a, b in predicted - truth_pairs
         ),
     }
+    if report["split"] == "development":
+        def formats(pairs):
+            return dict(Counter(
+                " + ".join(sorted((Path(a).suffix, Path(b).suffix))) for a, b in pairs
+            ))
+        report["duplicates"]["missed_formats"] = formats(truth_pairs - predicted)
+        report["duplicates"]["unrelated_formats"] = formats(predicted - truth_pairs)
     accepted.sort()
     report["runtime"].update(
         deadline_seconds=DEADLINE, minimum_under_deadline=REQUIRED,
