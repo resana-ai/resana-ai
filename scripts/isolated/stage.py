@@ -126,9 +126,10 @@ def journeys(pairs):
         raise ValueError("Specify one to ten journeys as repo=main or repo=commit")
     cases = json.loads((SOURCE / "journeys.json").read_bytes())
     scripts("journeys")
-    for file in ("guides.py", "theme.py", "refine.py"):
+    for file in ("guides.py", "theme.py", "refine.py", "generate_tools.py"):
         shutil.copyfile(SOURCE / file, JOB / file)
     selected = {}
+    core = None
     for pair in pairs:
         key, _, target = pair.partition("=")
         if key in selected or key not in cases:
@@ -153,6 +154,9 @@ def journeys(pairs):
                     or any(f["status"] not in {"added", "modified"} for f in commit["files"])):
                 raise ValueError(f"Recheck reviewed application and regression paths for {repo}")
             record.update(revision=target, changed=sorted(names))
+        if key in {"masir-quiet", "jooya-letter", "jaryan-schema"}:
+            core = core or pin("resana-core")
+            record["toolsCore"] = core
         print(repo, record["base"], record["revision"])
         selected[key] = record
     (JOB / "journeys.json").write_text(json.dumps(selected, indent=2))
@@ -161,7 +165,8 @@ def journeys(pairs):
 def workflow_revisions(task, pairs, revisions):
     """Only replay reviewed files in an isolated copy, never on the Actions host."""
     assignments = {
-        "hire-nav": {"niroo-weight", "niroo-owner", "niroo-weight+niroo-owner", "core-niroo-phone"},
+        "hire-nav": {"niroo-weight", "niroo-owner", "niroo-weight+niroo-owner",
+                     "niroo-weight+niroo-owner+niroo-projection", "core-niroo-phone"},
         "applicant-nav": {"kadr-routing"},
         "career-model": {"jaryan-schema", "core-refine", "jooya-letter", "masir-quiet"},
     }

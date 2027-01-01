@@ -1965,5 +1965,17 @@
     "source": [
       "masir-api/src/masir_api/mcp/actions.py"
     ]
+  },
+  "niroo-projection": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "packages/ui",
+    "tests": [
+      "packages/ui/src/__tests__/iso-engine.test.ts"
+    ],
+    "source": [
+      "packages/ui/src/iso/engine.ts"
+    ],
+    "checkEngine": true
   }
 }

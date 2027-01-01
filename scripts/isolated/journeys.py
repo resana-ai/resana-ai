@@ -188,6 +188,14 @@ def quality(src, case):
             ("lint", src, [".venv/bin/ruff", "check", "--output-format=concise", *paths]),
             ("format", src, [".venv/bin/ruff", "format", "--check", *paths]),
         ]
+    elif case.get("checkEngine"):
+        if case["product"] != "niroo" or case["web"] != "packages/ui":
+            raise ValueError("Unexpected package")
+        web = src / case["web"]
+        steps = [
+            ("eslint", web, ["node_modules/.bin/eslint", "src"]),
+            ("typecheck", web, ["node_modules/.bin/tsc", "--noEmit"]),
+        ]
     else:
         web = src / case.get("web", "apps/web")
         steps = [
@@ -326,7 +334,7 @@ def exercise(product, case, directory, row, pnpm):
         if product == "masir":
             flags.extend(["--all-groups", "--all-extras"])
         invoke(src, "uv", "sync", "--locked", *flags)
-        if product == "masir" and case.get("changed"):
+        if product in {"masir", "jooya"} and case.get("changed"):
             # Format the selected files with the locked Python toolchain, including
             # pre-existing companion tests. A main replay always uses untouched files.
             row["step"] = "ruff"
@@ -353,7 +361,7 @@ def exercise(product, case, directory, row, pnpm):
         version = manager.removeprefix("pnpm@")
         if version not in pnpm:
             pnpm[version] = theme.npm("pnpm", version) / theme.PNPM[version]
-        filters = ["--filter", package["name"] + "..."]
+        filters = ["--filter", "web..." if case.get("checkEngine") else package["name"] + "..."]
         if case.get("prettier"):
             filters.extend(["--filter", "."])
         invoke(src, "node", pnpm[version], *filters, "install", "--ignore-scripts",
@@ -365,7 +373,7 @@ def exercise(product, case, directory, row, pnpm):
     hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
     row["formatted"] = {k: v for k, v in submitted.items() if v != hashes[k]}
     allowed = set(case["changed"]) if case.get("prettier") and case.get("changed") else set()
-    if api and product == "masir" and case.get("changed"):
+    if api and product in {"masir", "jooya"} and case.get("changed"):
         allowed = {p for p in paths if p.endswith(".py")}
     if not row["formatted"].keys() <= allowed:
         raise ValueError("Unexpected changes before running tests")
@@ -416,6 +424,27 @@ def exercise(product, case, directory, row, pnpm):
         )
     row["step"] = "quality"
     row["checks"] = quality(src, case)
+    if case.get("checkEngine"):
+        row["step"] = "consumers"
+        full = web_suite(src, {**case, "tests": []}, directory / "all-widgets")
+        consumers = ["apps/web/tests/unit/" + name + ".test.tsx"
+                     for name in ("landing-scene", "landing-startup", "guide-art")]
+        app = web_suite(src, {"tests": consumers}, directory / "web-consumers")
+        row.update(widgets=full, consumers=app)
+        row["checks"].update(widgets=full["ok"], consumers=app["ok"])
+        row["step"] = "vendor"
+        vendor = "packages/ui/VENDOR.json"
+        script = "packages/ui/scripts/vendor-hash.mjs"
+        previous = guides.digest(src / vendor)
+        if case.get("changed"):
+            invoke(src, "node", script)
+        invoke(src, "node", script, "--check")
+        row["contracts"] = {vendor: guides.digest(src / vendor)}
+        if previous != row["contracts"][vendor]:
+            row["generated"] = {vendor: previous}
+    if case.get("toolsCore"):
+        from generate_tools import generate_tools
+        generate_tools(product, src, case, row)
     if case.get("generate"):
         inbox_contracts(src, case, row, pnpm)
     if any(guides.digest(src / name) != digest for name, digest in hashes.items()):
