@@ -5,7 +5,7 @@ from contextlib import suppress
 import json
 from pathlib import Path
 import re
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright, expect
@@ -73,6 +73,26 @@ async def disclosure(details, title, answer, touch):
     await expect(content).to_be_visible()
     await activate(summary, touch)
     await expect(content).to_be_hidden()
+
+
+async def local_time(element, day, fa):
+    await expect(element).to_be_visible()
+    await expect(element).to_have_attribute("datetime", re.compile("^" + day + "T"))
+    # A Playwright pattern is evaluated as JavaScript, whose digit shorthand is ASCII only.
+    # Derive the local clock from the machine-readable instant and check its visible digits.
+    clock = await element.evaluate("""el => {
+        const fmt = new Intl.DateTimeFormat('en-US-u-nu-latn', {
+            timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        });
+        return fmt.format(new Date(el.dateTime));
+    }""")
+    assert re.fullmatch(r"[0-9]{2}:[0-9]{2}", clock)
+    if fa:
+        clock = clock.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+    # A short time can omit the leading zero on a single-digit hour.
+    await expect(element).to_contain_text(re.compile(
+        r"(?:^|[^0-9۰-۹])" + ("[0۰]?" + clock[1:] if clock[0] in "0۰" else clock) + r"(?:$|[^0-9۰-۹])"
+    ))
 
 
 async def portal(page, web, core, person, lang, touch, view, done):
@@ -194,12 +214,21 @@ async def portal(page, web, core, person, lang, touch, view, done):
     await expect(row).to_have_count(1)
     await expect(row).to_contain_text(person["agenda"])
     await expect(row).to_contain_text(person["place"])
-    await expect(row.locator("time")).to_have_attribute("datetime", re.compile(person["start"] + "T"))
-    await expect(row.locator("time")).to_have_text(re.compile(r"\d"))
+    await local_time(row.locator("time"), person["start"], fa)
     done("first-week")
     await visit_tab("home", "")
     await expect(checklist.get_by_role("status")).to_contain_text("۱" if fa else "1")
     done("return")
+
+
+def return_state(url, web, root):
+    parts = urlsplit(url)
+    return {
+        "same_origin": f"{parts.scheme}://{parts.netloc}" == web,
+        "listing_path": parts.path == root,
+        "query": "populated" if parts.query else "empty" if "?" in url.partition("#")[0] else "absent",
+        "fragment": "jobs" if parts.fragment == "jobs" else "other" if parts.fragment else "absent",
+    }
 
 
 async def careers(page, web, jobs, lang, touch, view, done):
@@ -315,11 +344,54 @@ async def careers(page, web, jobs, lang, touch, view, done):
         await expect(target).to_have_attribute("href", vacancy + "/apply")
         await fits(target, 44)
     done("apply-destination")
-    await activate(page.locator("article").get_by_role("link", name=copy["common"]["allJobs"]), touch)
-    await expect(page).to_have_url(web + root + "#jobs")
-    await listing(lang, jobs)
-    await layout(page, lang)
+    back = page.locator("article").get_by_role("link", name=copy["common"]["allJobs"], exact=True)
+    href = await back.get_attribute("href")
+    assert href
+    target = urljoin(page.url, href)
+    view["return_link"] = return_state(target, web, root)
+    await activate(back, touch)
+    expected = urlsplit(web + root + "#jobs")
+    try:
+        await listing(lang, jobs)
+        await layout(page, lang)
+        # Clearing filters uses ?#jobs. Both spellings carry an empty query.
+        await expect(page).to_have_url(re.compile("^" + re.escape(web + root) + r"\??#jobs$"))
+        await expect(section.locator("h2")).to_be_in_viewport()
+    finally:
+        view["returned"] = return_state(page.url, web, root)
+        view["jobs_in_view"] = await section.locator("h2").evaluate("""el => {
+            const b = el.getBoundingClientRect();
+            return b.bottom > 0 && b.top < innerHeight;
+        }""", timeout=1200) if await section.locator("h2").count() == 1 else False
+    assert urlsplit(target) == urlsplit(page.url) == expected
     done("return")
+
+
+def careers_request(request, path):
+    language = "fa" if path.startswith("/fa/") else "en"
+    plain = path.removeprefix("/fa").removeprefix("/en").rstrip("/")
+    if plain == "/c/juniper":
+        screen = "list"
+    elif re.fullmatch(r"/c/juniper/jobs/(?:designer|analyst)(?:/apply)?", plain):
+        screen = "apply" if plain.endswith("/apply") else "vacancy"
+    elif plain == "/p":
+        screen = "tracking"
+    elif path.startswith("/_next/"):
+        screen = "asset"
+    else:
+        screen = "other"
+    headers = request.headers
+    if "next-router-prefetch" in headers or headers.get("purpose") == "prefetch":
+        kind = "prefetch"
+    elif "next-router-segment-prefetch" in headers:
+        kind = "segment"
+    elif "rsc" in headers or "_rsc" in parse_qs(urlsplit(request.url).query):
+        kind = "rsc"
+    elif request.is_navigation_request():
+        kind = "document"
+    else:
+        kind = "resource"
+    return f"{language}-{screen}-{kind}"
 
 
 async def visit(browser, slug, core, web, case, unchanged, lang, width):
@@ -372,6 +444,11 @@ async def visit(browser, slug, core, web, case, unchanged, lang, width):
             view["http_errors"] += 1
             view["last_status"] = response.status
             view["resource"] = req.resource_type
+            if slug == "kadr":
+                bucket = careers_request(req, path) + "-" + str(response.status)
+                counts = view.setdefault("failure_counts", {})
+                counts[bucket] = counts.get(bucket, 0) + 1
+                view.setdefault("first_failed_step", receipt.STEPS[slug][len(view["verified"])])
         if req.is_navigation_request() and response.status in (301, 302, 303, 307, 308):
             label = routes.get((origin, path))
             if label:
