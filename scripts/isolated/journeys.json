@@ -1066,5 +1066,44 @@
       "apps/web/src/messages/fa/core.json"
     ],
     "prettier": true
+  },
+  "jooya-edits": {
+    "product": "jooya",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/salary-roundtrip.test.tsx",
+      "apps/web/src/components/next-draft.test.tsx",
+      "apps/web/src/components/trial.test.tsx",
+      "apps/web/src/components/recommendations.test.tsx",
+      "apps/web/src/lib/product-actions.test.ts",
+      "apps/web/src/components/action-form.test.tsx",
+      "apps/web/src/components/sentence.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/criteria-fields.tsx",
+      "apps/web/src/components/hunt-steps.tsx",
+      "apps/web/src/components/rule-editor.tsx",
+      "apps/web/src/components/search-editor.tsx",
+      "apps/web/src/app/[locale]/(app)/settings/searches/page.tsx",
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/lib/format.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json",
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "jaryan-resave": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/tracker-resave.test.tsx",
+      "services/jaryan-web/src/lib/mutations.test.ts"
+    ],
+    "source": [
+      "services/jaryan-web/src/lib/mutations.ts",
+      "services/jaryan-web/src/app/[locale]/(app)/tracker/[id]/page.tsx"
+    ]
   }
 }
