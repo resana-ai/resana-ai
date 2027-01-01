@@ -208,6 +208,10 @@ def quality(src, case):
         env = None
         if label == "mypy" and case.get("product") == "resana-core":
             env = {**os.environ, "MYPYPATH": str(src / "tests/integration")}
+        if label == "mypy" and case.get("product") == "tajrobe":
+            # Mirror the monorepo source roots and pytest's imports from conftest.
+            paths_for_check = ("apps/api/src", "apps/worker/src", "apps/api/tests")
+            env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / p) for p in paths_for_check)}
         if label == "mypy" and case.get("product") == "kadr":
             env = {**os.environ, "MYPYPATH": str(src / "apps/api/tests/integration")}
         result = invoke(root, *command, env=env, check=False)
