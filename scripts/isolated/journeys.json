@@ -47,7 +47,8 @@
       "apps/web/src/lib/mutations.test.ts",
       "apps/web/src/app/[locale]/(app)/resumes/[id]/editor.test.tsx",
       "apps/web/src/app/[locale]/(app)/resumes/[id]/questions.test.tsx",
-      "apps/web/src/app/[locale]/(app)/letters/[id]/letter-text.test.tsx"
+      "apps/web/src/app/[locale]/(app)/letters/[id]/letter-text.test.tsx",
+      "apps/web/src/app/[locale]/(app)/shares/sharing.test.tsx"
     ],
     "source": [
       "apps/web/src/components/action-form.tsx",
@@ -143,7 +144,8 @@
     "tests": [
       "masir-web/src/components/action-form.test.tsx",
       "masir-web/src/components/assistant-launcher.test.tsx",
-      "masir-web/src/components/copilot-review.test.tsx"
+      "masir-web/src/components/copilot-review.test.tsx",
+      "masir-web/src/components/review.test.tsx"
     ],
     "source": [
       "masir-web/src/components/action-form.tsx",
