@@ -21,6 +21,8 @@ from shared_views import inspect_workspace
 
 PRODUCT = os.environ["SHARED_NAV_PRODUCT"]
 assert PRODUCT in PRODUCTS
+PORTAL = os.environ.get("SHARED_NAV_PORTAL") == "1"
+assert not PORTAL or PRODUCT == "tik"
 REPO = ROOT / PRODUCT
 CLIENT = PRODUCT + "-web"
 SERVICE = "tik" if PRODUCT == "tik" else "vaght-api"
@@ -49,7 +51,7 @@ def manifests(tmp_path_factory):
 
 
 def mark(phase):
-    checkpoint(PRODUCT, phase)
+    checkpoint("candidate" if PORTAL else PRODUCT, phase)
 
 
 def safe_env():
@@ -140,6 +142,11 @@ async def application(core):
         settings.update(PORTAL_URL=os.environ["TIK_PORTAL_URL"], ISSUER_HOST=urlsplit(WEB).netloc,
                         CREDENTIALS_BASE_URL=WEB + "/api", VERIFICATION_ENABLED="false",
                         ALLOW_SANDBOX_PROVIDERS="false")
+        if PORTAL:
+            # Use Tik's test-only list of available check types to issue invitations.
+            # No checks worker, live verification, registry calls or document submission.
+            assert settings["ENV"] == "test" and settings["PORTAL_URL"] == "http://127.0.0.1:25486"
+            del settings["ALLOW_SANDBOX_PROVIDERS"]
     mark("api")
     async with server(REPO, {PREFIX + k: v for k, v in settings.items()}, API + "/readyz",
                       python, "-m", "uvicorn", PRODUCT + "_api.main:create_app", "--factory",
@@ -151,14 +158,22 @@ async def application(core):
             "RESANA_CORE_URL": core.base_url, "RESANA_COPILOT_URL": core.base_url + "/copilot",
             "ENVIRONMENT": "test", "NODE_ENV": "production",
         }
+        if PORTAL:
+            mark("portal")
+            public = settings["PORTAL_URL"]
+            web_env.update(APP_URL=public, WEB_URL=WEB, PORT="25486")
+            async with server(REPO / "apps/portal/.next/standalone/apps/portal",
+                              web_env, public + "/api/healthz", "node", "server.js"):
+                yield
+            return
         mark("web")
         async with server(REPO / "apps/web/.next/standalone/apps/web", web_env, WEB + "/api/healthz",
                           "node", "server.js"):
             yield
 
 
-async def workspace(core, email, password):
-    """Use Core's forms to provision a local owner. Each browser signs in independently."""
+@asynccontextmanager
+async def account(core, email, password, name):
     async with httpx.AsyncClient(base_url=core.base_url, trust_env=False, timeout=30) as http:
         async def form(path, **fields):
             page = await http.get(path)
@@ -166,7 +181,7 @@ async def workspace(core, email, password):
             return await http.post(path, data={"csrf": _csrf(page.text), **fields})
 
         mark("signup")
-        sent = await form("/signup", name="Studio Planner", email=email, password=password, accept="yes")
+        sent = await form("/signup", name=name, email=email, password=password, accept="yes")
         assert sent.status_code == 200
         await core.deliver_mail()
         checked = await http.post("/signin/code/verify", data={
@@ -174,6 +189,12 @@ async def workspace(core, email, password):
             "csrf": _csrf(sent.text),
         })
         assert checked.status_code in (302, 303)
+        yield http, form
+
+
+async def workspace(core, email, password):
+    """Use Core's forms to provision a local owner. Each browser signs in independently."""
+    async with account(core, email, password, "Studio Planner") as (http, form):
         mark("workspace")
         created = await form("/orgs/new", name="Studio Calendar")
         assert created.status_code == 303
@@ -188,6 +209,8 @@ async def workspace(core, email, password):
             "tik": "tik.org:write tik.packages:read",
             "vaght": "vaght.event_types:write vaght.event_types:read vaght.schedules:write vaght.schedules:read",
         }[PRODUCT]
+        if PORTAL:
+            scope = "tik.requests:read tik.requests:write"
         token = await authorize(core, http, CLIENT, "openid profile email " + scope)
         return {"Authorization": "Bearer " + token, "X-Resana-Org": org}
 

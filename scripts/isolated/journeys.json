@@ -2029,11 +2029,14 @@
     "kind": "api",
     "tests": [
       "tests/unit/test_reminder_receipt.py",
-      "tests/unit/test_career_discovery.py"
+      "tests/unit/test_career_discovery.py",
+      "tests/unit/test_jaryan_write_confirmation.py",
+      "tests/unit/test_jaryan_receipts.py"
     ],
     "source": [
       "src/resana_core/agents/receipts.py",
-      "src/resana_core/agents/runtime.py"
+      "src/resana_core/agents/runtime.py",
+      "src/resana_core/agents/jaryan_receipts.py"
     ]
   },
   "niroo-styles": {
@@ -2061,5 +2064,17 @@
     ],
     "prettier": true,
     "styleVendor": true
+  },
+  "ahanroba-workspaces": {
+    "product": "ahanroba",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_absence_review.py",
+      "apps/api/tests/integration/test_confirm_return.py",
+      "apps/api/tests/integration/test_every_tool.py"
+    ],
+    "source": [
+      "apps/api/src/ahanroba_api/campaigns/capacity.py"
+    ]
   }
 }

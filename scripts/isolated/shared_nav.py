@@ -1,4 +1,4 @@
-"""Build the two public apps serially and collect only bounded navigation results."""
+"""Build the signed-in workspaces and Tik portal serially, keeping only bounded receipts."""
 
 from datetime import UTC, datetime
 import json
@@ -29,6 +29,11 @@ DETAIL = {
               "public-list", "date-grid", "calendar-switch", "preview-locale"),
 }
 SUITE = "tests/integration/test_shared_navigation.py"
+CANDIDATE_SUITE = "tests/integration/test_tik_candidate_nav.py"
+CANDIDATE_STEPS = (
+    "invitation", "entry", "language", "disclosures", "signin", "controls", "empty-submit",
+    "first-review", "return", "correction", "confirm", "reload", "details", "withdraw", "receipt",
+)
 
 
 def save(report):
@@ -39,35 +44,48 @@ def save(report):
 
 def checkpoint(product, phase, **fields):
     report = json.loads(RESULT.read_bytes())
-    report["products"][product].update(phase=phase, **fields)
+    row = report["candidate"] if product == "candidate" else report["products"][product]
+    row.update(phase=phase, **fields)
     save(report)
 
 
 def build(product, manager):
-    repo = ROOT / product
-    app = repo / "apps/web"
+    portal = product == "candidate"
+    repo = ROOT / ("tik" if portal else product)
+    name = "portal" if portal else "web"
+    app = repo / "apps" / name
     assert not any((d / name).exists() for d in (repo, app) for name in (
-        ".env", ".env.local", ".env.production", ".env.production.local", ".venv",
+        ".env", ".env.local", ".env.production", ".env.production.local",
     ))
     assert json.loads((repo / "package.json").read_bytes())["packageManager"] == "pnpm@12.14.0"
-    checkpoint(product, "sync")
-    journeys.invoke(repo, "uv", "sync", "--locked", "--all-packages", "--python", "3.14")
-    checkpoint(product, "install")
-    journeys.invoke(repo, "node", manager, "--filter", "web...", "install", "--frozen-lockfile", "--ignore-scripts")
+    assert not (app / ".venv").exists()
+    if portal:
+        # Reuse the already pinned Tik API and workspace install after the panel run.
+        assert (repo / ".venv/bin/python").is_file()
+    else:
+        assert not (repo / ".venv").exists()
+        checkpoint(product, "sync")
+        journeys.invoke(repo, "uv", "sync", "--locked", "--all-packages", "--python", "3.14")
+        checkpoint(product, "install")
+        portal_filter = ("--filter", "portal...") if product == "tik" else ()
+        journeys.invoke(repo, "node", manager, "--filter", "web...", *portal_filter,
+                        "install", "--frozen-lockfile", "--ignore-scripts")
     checkpoint(product, "build")
     journeys.invoke(app, "node", "scripts/brand-assets.mjs")
     journeys.invoke(app, "node", "node_modules/next/dist/bin/next", "build", "--webpack")
-    server = app / ".next/standalone/apps/web"
+    server = app / ".next/standalone/apps" / name
     assert (server / "server.js").is_file()
     for folder in ("public", ".next/static"):
         shutil.copytree(app / folder, server / folder, dirs_exist_ok=True)
 
 
 def exercise(product, urls):
+    portal = product == "candidate"
     env = {
         **{k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TZ")},
         "PYTHONPATH": os.pathsep.join((str(guides.JOB), str(CORE / "tests/integration"))),
-        "PYTHONDONTWRITEBYTECODE": "1", "SHARED_NAV_PRODUCT": product,
+        "PYTHONDONTWRITEBYTECODE": "1", "SHARED_NAV_PRODUCT": "tik" if portal else product,
+        "SHARED_NAV_PORTAL": "1" if portal else "0",
         "CORE_ENV": "test", "CORE_AI_CATALOG_REFRESH_HOURS": "0",
         "NO_PROXY": "127.0.0.1,localhost,::1",
         "HTTP_PROXY": "http://127.0.0.1:1", "HTTPS_PROXY": "http://127.0.0.1:1",
@@ -76,7 +94,7 @@ def exercise(product, urls):
     checkpoint(product, "collection")
     command = [
         ".venv/bin/python", "-m", "pytest", "-q", "--tb=short", "--show-capture=no",
-        "--assert=plain", "-p", "no:cacheprovider", SUITE,
+        "--assert=plain", "-p", "no:cacheprovider", CANDIDATE_SUITE if portal else SUITE,
     ]
     with subprocess.Popen(command, cwd=CORE, env=env, start_new_session=True,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
@@ -87,9 +105,24 @@ def exercise(product, urls):
             process.communicate()
             raise
 
-    row = json.loads(RESULT.read_bytes())["products"][product]
+    report = json.loads(RESULT.read_bytes())
+    row = report["candidate"] if portal else report["products"][product]
     zero = bool(re.search(r"^live model requests: 0\s*$", raw, re.MULTILINE))
     cases = row["cases"]
+    if portal:
+        ok = (
+            process.returncode == 0 and "1 passed" in raw and zero
+            and row["phase"] == "withdrawals-verified"
+            and set(cases) == {f"{lang}-{width}" for lang, width in MATRIX}
+            and all(item.get("passed") is True and item["entry_locale"] and item["back_locale"]
+                    and item["page_errors"] == item["blocked"] == 0
+                    and item["verified"] == list(CANDIDATE_STEPS) for item in cases.values())
+        )
+        extra = {} if ok else {"locations": re.findall(
+            r"\b(?:shared_views|shared_fixture|test_tik_candidate_nav|conftest|harness)\.py:[0-9]+\b", raw,
+        )[-4:]}
+        checkpoint(product, row["phase"], zero_model_requests_confirmed=zero, **extra)
+        return ok
     ok = (
         process.returncode == 0 and "1 passed" in raw and zero
         and row["phase"] == "unchanged"
@@ -119,6 +152,7 @@ def main():
     report = {"passed": False, "phase": "sources", "revisions": pins, "products": {
         slug: {"passed": False, "phase": "queued", "cases": {}} for slug in PRODUCTS
     }}
+    report["candidate"] = {"passed": False, "phase": "queued", "cases": {}}
     save(report)
     ROOT.mkdir()
     guides.ROOT.mkdir()
@@ -154,8 +188,26 @@ def main():
             print(product, row["phase"], flush=True)
     finally:
         (CORE / SUITE).unlink()
+    try:
+        build("candidate", manager)
+        with (CORE / CANDIDATE_SUITE).open("xb") as test:
+            test.write((guides.JOB / "tik_candidate.py").read_bytes())
+        try:
+            checkpoint("candidate", "database")
+            with journeys.database("resana-core") as urls:
+                ok = exercise("candidate", urls)
+            if ok:
+                checkpoint("candidate", "complete", passed=True)
+        finally:
+            (CORE / CANDIDATE_SUITE).unlink()
+    except Exception as error:
+        row = json.loads(RESULT.read_bytes())["candidate"]
+        checkpoint("candidate", row["phase"], error=(
+            "timeout" if isinstance(error, (TimeoutError, subprocess.TimeoutExpired))
+            else "setup-or-process"
+        ))
     report = json.loads(RESULT.read_bytes())
-    passed = all(row["passed"] for row in report["products"].values())
+    passed = report["candidate"]["passed"] and all(row["passed"] for row in report["products"].values())
     report.update(passed=passed, phase="complete" if passed else "incomplete",
                   seconds=round(monotonic() - start, 2), finished=datetime.now(UTC).isoformat())
     save(report)

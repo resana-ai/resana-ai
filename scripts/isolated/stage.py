@@ -167,11 +167,11 @@ def workflow_revisions(task, pairs, revisions):
     assignments = {
         "hire-nav": {"niroo-styles", "niroo-weight", "niroo-owner", "niroo-weight+niroo-owner",
                      "niroo-weight+niroo-owner+niroo-projection", "core-niroo-phone"},
-        "shared-nav": {"vaght-preview"},
+        "shared-nav": {"vaght-preview", "tik-invitation", "tik-back", "tik-invitation+tik-back"},
         "applicant-nav": {"kadr-routing"},
         "career-model": {"jaryan-schema", "core-refine", "jooya-letter", "masir-quiet",
                          "core-schemas", "core-refine+core-schemas",
-                         "core-refine+core-schemas+core-reminders"},
+                         "core-refine+core-schemas+core-reminders", "core-schemas+core-reminders"},
     }
     allowed = assignments[task]
     cases = json.loads((SOURCE / "journeys.json").read_bytes())
@@ -266,7 +266,7 @@ def main():
             shutil.copyfile(SOURCE / name, JOB / name)
         if task == "shared-nav":
             scripts("shared_nav")
-            for name in ("journeys.py", "shared_fixture.py", "shared_views.py"):
+            for name in ("journeys.py", "shared_fixture.py", "shared_views.py", "tik_candidate.py"):
                 shutil.copyfile(SOURCE / name, JOB / name)
             products = ("resana-core", "tik", "vaght")
         else:
