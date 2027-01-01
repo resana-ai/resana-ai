@@ -271,7 +271,8 @@
     "tests": [
       "apps/web/src/components/probation-decision.test.tsx",
       "apps/web/src/components/letters.test.tsx",
-      "apps/web/src/components/start-review.test.tsx"
+      "apps/web/src/components/start-review.test.tsx",
+      "apps/web/src/components/probation-submit.test.ts"
     ],
     "source": [
       "apps/web/src/app/[locale]/(app)/probation/[id]/page.tsx",
@@ -279,6 +280,9 @@
       "apps/web/src/lib/actions.ts",
       "apps/web/src/i18n/messages/en.json",
       "apps/web/src/i18n/messages/fa.json"
+    ],
+    "newComponentTests": [
+      "apps/web/src/components/probation-decision.test.tsx"
     ]
   },
   "resana-core": {
@@ -286,7 +290,8 @@
     "tests": [
       "tests/unit/test_workspace_rules.py",
       "tests/unit/test_notification_copy.py",
-      "tests/unit/test_schedule_windows.py"
+      "tests/unit/test_schedule_windows.py",
+      "tests/integration/test_outreach.py"
     ],
     "source": [
       "src/resana_core/services/schedule.py",
@@ -294,6 +299,36 @@
       "src/resana_core/services/notify.py",
       "src/resana_core/services/sendwindow.py",
       "src/resana_core/services/outreach.py"
+    ]
+  },
+  "niroo-decisions": {
+    "product": "niroo",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_decision_undo.py",
+      "apps/api/tests/integration/test_hire_flow.py"
+    ],
+    "source": [
+      "apps/api/src/niroo_api/services/candidates.py",
+      "apps/api/src/niroo_api/services/activity.py",
+      "apps/api/src/niroo_api/services/shortlists.py"
+    ]
+  },
+  "niroo-forms": {
+    "product": "niroo",
+    "kind": "web",
+    "prettier": true,
+    "tests": [
+      "apps/web/tests/unit/candidate-decision.test.tsx",
+      "apps/web/tests/unit/messages.test.ts"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/candidates/[id]/page.tsx",
+      "apps/web/src/components/candidate-decision.tsx",
+      "apps/web/src/components/message-candidate.tsx",
+      "apps/web/src/lib/actions/owner.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
     ]
   }
 }

@@ -13,6 +13,19 @@ export NODE_OPTIONS=--max-old-space-size=2400 GOMAXPROCS=2 RAYON_NUM_THREADS=2
     postgresql-17 postgresql-client-17 util-linux fontconfig fonts-dejavu-core libmagic1 \
     libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libcairo2
 )
+# Core test fixtures can use isolated loopback services instead of Docker.
+if grep -q '"resana-core"' job/journeys.json; then
+  (
+    umask 022
+    apt-get -qq install -y --no-install-recommends valkey-server
+  )
+  mailpit=$(mktemp)
+  curl -fLsS --retry 3 --max-time 120 \
+    https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz -o "$mailpit"
+  echo "f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20  $mailpit" | sha256sum -c -
+  tar -xzf "$mailpit" --no-same-owner -C /work mailpit
+  rm -f "$mailpit"
+fi
 work=$(mktemp -d /work/journeys.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 export HOME="$work"

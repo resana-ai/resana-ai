@@ -1,16 +1,17 @@
 """Replay selected user workflows in a disposable sandbox, with aggregate receipts."""
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import socket
 import subprocess as sp
 import tarfile
 import tempfile
-from time import monotonic
+from time import monotonic, sleep
 from xml.etree import ElementTree as ET
 
 import guides
@@ -26,6 +27,30 @@ def invoke(repo, *args, env=None, check=True):
     if check and result.returncode:
         raise ValueError(f"{Path(args[0]).name} exited {result.returncode}")
     return result
+
+
+@contextmanager
+def loopback(base, port, *command):
+    with sp.Popen(command, cwd=base, stdout=sp.DEVNULL, stderr=sp.DEVNULL) as server:
+        try:
+            for _ in range(100):
+                if server.poll() is not None:
+                    raise ValueError(f"Fixture on {port} exited before startup")
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    sleep(0.05)
+            else:
+                raise ValueError(f"Fixture on {port} failed to start")
+            yield
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except sp.TimeoutExpired:
+                    server.kill()
 
 
 @contextmanager
@@ -48,13 +73,30 @@ def database(product):
         ctl = ("-D", base / "data", "-w")
         pg("pg_ctl", *ctl, "-l", base / "log", "-o", f"-h 127.0.0.1 -p 25480 -k {base}", "start")
         try:
-            db = "test_" + product + "_workflows"
+            db = "test_" + product.replace("-", "_") + "_workflows"
             pg("createdb", "-h", base, "-p", "25480", db)
             host = f"postgres:{password}@127.0.0.1:25480"
-            yield {
+            urls = {
                 "TEST_DISPOSABLE_POSTGRES": f"postgresql+asyncpg://{host}/{db}",
                 product.upper() + "_TEST_PG_ADMIN": f"postgresql://{host}/postgres",
             }
+            with ExitStack() as stack:
+                if product == "resana-core":
+                    stack.enter_context(loopback(
+                        base, 25481, "valkey-server", "--bind", "127.0.0.1", "--port", "25481",
+                        "--save", "", "--appendonly", "no", "--dir", str(base),
+                    ))
+                    stack.enter_context(loopback(
+                        base, 25483, "/work/mailpit", "--listen", "127.0.0.1:25483",
+                        "--smtp", "127.0.0.1:25482", "--disable-version-check", "--enable-chaos",
+                    ))
+                    urls.update(
+                        CORE_TEST_POSTGRES=urls["TEST_DISPOSABLE_POSTGRES"],
+                        CORE_TEST_REDIS="redis://127.0.0.1:25481/0",
+                        CORE_TEST_SMTP_PORT="25482",
+                        CORE_TEST_MAILPIT="http://127.0.0.1:25483",
+                    )
+                yield urls
         finally:
             pg("pg_ctl", *ctl, "-m", "fast", "stop")
 
@@ -188,11 +230,18 @@ def exercise(product, case, directory, row, pnpm):
     ):
         raise ValueError("Unexpected changes before running tests")
 
+    # A component introduced by the patch has no before-state. Keep its
+    # checks mandatory and report them apart from comparable regressions.
+    added = set(case.get("newComponentTests", []))
+    paired = [name for name in case["tests"] if name not in added]
+    if not paired or added - set(case["tests"]) or (added and api):
+        raise ValueError("Expected paired checks and optional new UI coverage")
+
     def test(key):
         row.update(step=key)
         path = directory / key
         row[key] = (api_suite(product, src, case["tests"], path)
-                    if api else web_suite(src, case, path))
+                    if api else web_suite(src, {**case, "tests": paired}, path))
         print(product, key, json.dumps(row[key])[:1600])
 
     if case["base"] != case["revision"]:
@@ -214,6 +263,10 @@ def exercise(product, case, directory, row, pnpm):
                 path.write_bytes(data)
         shutil.rmtree(base)
     test("after")
+    if added:
+        row["newComponents"] = web_suite(
+            src, {**case, "tests": sorted(added)}, directory / "new-components",
+        )
     row["step"] = "quality"
     row["checks"] = quality(src, case)
     if any(guides.digest(src / name) != digest for name, digest in hashes.items()):
@@ -225,7 +278,8 @@ def exercise(product, case, directory, row, pnpm):
     )
     row.update(
         step="evaluated", seconds=round(monotonic() - started, 2),
-        passed=reproduced and row["after"]["ok"] and all(row["checks"].values()),
+        passed=(reproduced and row["after"]["ok"] and all(row["checks"].values())
+                and (not added or row["newComponents"]["ok"])),
     )
 
 
