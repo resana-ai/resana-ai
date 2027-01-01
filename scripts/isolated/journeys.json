@@ -2492,5 +2492,19 @@
       "src/resana_core/web/static/iso.js",
       "src/resana_core/web/static/section-art.js"
     ]
+  },
+  "core-motion": {
+    "product": "resana-core",
+    "kind": "api",
+    "tests": [
+      "tests/integration/test_scene_motion.py"
+    ],
+    "source": [
+      "scripts/iso/engine.ts",
+      "src/resana_core/web/static/iso.js",
+      "src/resana_core/web/static/reference/art.js"
+    ],
+    "browser": true,
+    "bundleScenes": true
   }
 }

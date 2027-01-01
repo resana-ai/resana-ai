@@ -376,12 +376,33 @@ def exercise(product, case, directory, row, pnpm):
             row["step"] = "prettier"
             invoke(src, "node_modules/.bin/prettier", "--write", *frontend_paths(case["changed"]))
 
+    rebuilt = set()
+    if case.get("bundleScenes"):
+        bundles = {"src/resana_core/web/static/iso.js", "src/resana_core/web/static/reference/art.js"}
+        if product != "resana-core" or not case.get("browser") or set(case["source"]) != (
+            bundles | {"scripts/iso/engine.ts"}
+        ):
+            raise ValueError("Unexpected scene input")
+        row["step"] = "render-bundles"
+        binary = theme.npm("@esbuild/linux-x64", "0.28.0") / "esbuild"
+        binary.chmod(0o755)
+        if invoke(src, binary, "--version").stdout.strip() != "0.28.0":
+            raise ValueError("Unrecognized esbuild version")
+        invoke(src, "sh", "scripts/iso/build.sh", env={**os.environ, "ESBUILD": str(binary)})
+        rebuilt = {name for name in bundles if guides.digest(src / name) != submitted[name]}
+        if case["revision"] == case["base"] and rebuilt:
+            raise ValueError("Public scene bundles do not reproduce")
+        if case["revision"] != case["base"]:
+            if rebuilt != bundles:
+                raise ValueError("The shared engine must rebuild both scene bundles")
+            case = {**case, "changed": sorted(set(case["changed"]) | rebuilt)}
+        row["scene_bundles"] = sorted(bundles)
     hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
     row["formatted"] = {k: v for k, v in submitted.items() if v != hashes[k]}
     allowed = set(case["changed"]) if case.get("prettier") and case.get("changed") else set()
     if api and product in {"masir", "jooya", "fori"} and case.get("changed"):
         allowed = {p for p in paths if p.endswith(".py")}
-    if not row["formatted"].keys() <= allowed:
+    if not row["formatted"].keys() <= allowed | rebuilt:
         raise ValueError("Unexpected changes before running tests")
 
     # A component introduced by the patch has no before-state. Keep its

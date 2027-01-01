@@ -55,7 +55,7 @@ def npm(name, version):
     registry = "https://registry.npmjs.org/" + name
     curl = ["curl", "--disable", "-fsS", "--retry", "3", "--max-time", "90"]
     dist = json.loads(subprocess.check_output([*curl, f"{registry}/{version}"]))["dist"]
-    url = f"{registry}/-/{name}-{version}.tgz"
+    url = f"{registry}/-/{name.split('/')[-1]}-{version}.tgz"
     require(dist["tarball"] == url, "Unexpected registry archive")
     data = subprocess.check_output([*curl, url])
     sri = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
