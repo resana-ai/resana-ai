@@ -1577,5 +1577,78 @@
     "source": [
       "services/jaryan-web/src/app/[locale]/(app)/saved/page.tsx"
     ]
+  },
+  "vaght-crumbs": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/crumb-link.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/app-link.tsx",
+      "apps/web/src/app/[locale]/app/bookings/[id]/page.tsx",
+      "apps/web/src/app/[locale]/app/event-types/[id]/page.tsx",
+      "apps/web/src/app/[locale]/app/event-types/new/page.tsx"
+    ],
+    "prettier": true
+  },
+  "sohbat-crumbs": {
+    "product": "sohbat",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/crumb-link.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/app-link.tsx",
+      "apps/web/src/app/[locale]/(site)/org/compare/page.tsx",
+      "apps/web/src/app/[locale]/(site)/org/interviews/[id]/invite/page.tsx",
+      "apps/web/src/app/[locale]/(site)/org/interviews/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(site)/org/kits/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(site)/org/live/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(site)/org/sessions/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(site)/practice/[templateId]/page.tsx",
+      "apps/web/src/app/[locale]/(site)/practice/sessions/[id]/page.tsx"
+    ],
+    "prettier": true
+  },
+  "moaref-crumbs": {
+    "product": "moaref",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/crumb-link.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/app-link.tsx",
+      "apps/web/src/app/[locale]/(hr)/campaigns/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/jobs/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/jobs/import/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/members/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/members/import/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/payroll/[batchId]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/programs/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/programs/[id]/terms/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/reports/[name]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/rewards/[id]/page.tsx"
+    ],
+    "prettier": true
+  },
+  "fori-crumbs": {
+    "product": "fori",
+    "kind": "web",
+    "web": "apps/manager",
+    "tests": [
+      "apps/manager/src/components/crumb-link.test.tsx"
+    ],
+    "source": [
+      "apps/manager/src/components/app-link.tsx",
+      "apps/manager/src/app/[locale]/(app)/branches/[id]/page.tsx",
+      "apps/manager/src/app/[locale]/(app)/inbox/[id]/page.tsx",
+      "apps/manager/src/app/[locale]/(app)/requisitions/[id]/page.tsx",
+      "apps/manager/src/app/[locale]/(app)/requisitions/new/page.tsx"
+    ],
+    "prettier": true
   }
 }
