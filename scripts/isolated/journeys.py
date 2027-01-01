@@ -292,12 +292,14 @@ def exercise(product, case, directory, row, pnpm):
             row["step"] = "ruff"
             invoke(src, ".venv/bin/ruff", "format", *(p for p in paths if p.endswith(".py")))
         if product == "jaryan":
-            # The follow-up cases validate event payloads using jsonschema.
+            # Jaryan tests read service manifests and validate JSON event payloads.
             # Install type declarations only, keeping locked runtime versions.
             declarations = directory / "type-requirements.txt"
             declarations.write_text(
                 "types-jsonschema==4.26.0.20261006 "
                 "--hash=sha256:29301f4e65e3928540cdf5e23ad716e38bb0c0b416a48dada213edd3d70206ec\n"
+                "types-PyYAML==6.0.12.20261206 "
+                "--hash=sha256:ff9edf01ca2e513a10bfee745e6be045dc4e835491ecb4b2c55b583bfc6675a6\n"
             )
             invoke(src, "uv", "pip", "install", "--python", ".venv/bin/python",
                    "--no-deps", "--only-binary", ":all:", "--require-hashes", "-r", declarations)
