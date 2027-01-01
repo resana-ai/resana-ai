@@ -2464,5 +2464,33 @@
     "select": {
       "apps/api/tests/integration/test_agent_actions.py": "test_the_tools_have_their_own_limit"
     }
+  },
+  "core-navigation": {
+    "kind": "api",
+    "product": "resana-core",
+    "browser": true,
+    "tests": [
+      "tests/integration/test_team_landing.py",
+      "tests/integration/test_workspace_navigation.py",
+      "tests/integration/test_product_header.py",
+      "tests/integration/test_guide_navigation.py"
+    ],
+    "select": {
+      "tests/integration/test_guide_navigation.py": "test_members_keep_row_actions_reachable_after_search"
+    },
+    "source": [
+      "src/resana_core/web/templates/base.html",
+      "src/resana_core/web/templates/home.html",
+      "src/resana_core/web/templates/account/profile.html",
+      "src/resana_core/web/templates/orgs/layout.html",
+      "src/resana_core/web/templates/orgs/overview.html",
+      "src/resana_core/web/templates/orgs/members.html",
+      "src/resana_core/web/templates/_journey_scene.html",
+      "src/resana_core/web/static/app.js",
+      "src/resana_core/web/static/workspace-search.js",
+      "src/resana_core/web/static/when.js",
+      "src/resana_core/web/static/iso.js",
+      "src/resana_core/web/static/section-art.js"
+    ]
   }
 }

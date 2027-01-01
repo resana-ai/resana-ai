@@ -321,6 +321,12 @@ def exercise(product, case, directory, row, pnpm):
         row["timezone"] = case["timezone"]
     src = directory / "candidate"
     guides.fetch(product, case["revision"], src)
+    landing = "tests/integration/test_team_landing.py"
+    if landing in case["tests"]:
+        if product != "resana-core" or case["base"] != case["revision"]:
+            raise ValueError("Unexpected navigation target")
+        with (src / landing).open("xb") as output:
+            output.write((guides.JOB / "team_landing.py").read_bytes())
     paths = case["source"] + case["tests"]
     for name in paths:
         path = src / name

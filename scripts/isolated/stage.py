@@ -135,6 +135,10 @@ def journeys(pairs):
         if key in selected or key not in cases:
             raise ValueError("Unknown or duplicate journey")
         case = cases[key]
+        if key == "core-navigation":
+            if target != "main" or case["product"] != "resana-core":
+                raise ValueError("Core navigation requires public main")
+            shutil.copyfile(SOURCE / "team_landing.py", JOB / "team_landing.py")
         repo = case.get("product", key)
         if repo not in PRODUCTS:
             raise ValueError("Unknown product")
