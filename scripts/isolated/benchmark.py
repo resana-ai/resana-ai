@@ -19,6 +19,13 @@ from pathlib import Path
 
 import guides
 
+# Only pytest imports this file as a test module. The outer staging interpreter
+# deliberately has no dependency on the product virtual environment.
+if "pytest" in sys.modules:
+    import pytest
+
+    pytestmark = [pytest.mark.anyio, pytest.mark.integration]
+
 BASE = Path("/work/bench")
 TREE = BASE / "kadr"
 CASES = BASE / "cases"
@@ -548,7 +555,7 @@ def check(split, revision):
     # Load the two public fixture modules as plugins. The checkout itself stays unmodified.
     started = time.monotonic()
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "--tb=no", "-c", "pyproject.toml",
+        [sys.executable, "-m", "pytest", "-q", "--tb=short", "--junitxml", BASE / "harness.xml", "-c", "pyproject.toml",
          "--noconftest", "-p", "apps.api.tests.conftest", "-p", "apps.api.tests.integration.conftest",
          Path(__file__).resolve()],
         env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [
@@ -559,6 +566,19 @@ def check(split, revision):
     report = json.loads(OUT.read_bytes())
     report["harness_seconds"] = round(time.monotonic() - started, 2)
     report["harness_exit"] = result.returncode
+    if result.returncode and (BASE / "harness.xml").is_file():
+        from xml.etree import ElementTree as ET
+
+        tree = ET.parse(BASE / "harness.xml")
+        # Do not export request data, tracebacks, environment or generated records.
+        for tag in ("failure", "error", "skipped"):
+            for problem in tree.iter(tag):
+                lines = problem.text or ""
+                report["harness_problem"] = {
+                    "kind": tag,
+                    "locations": re.findall(r"([a-zA-Z_][a-zA-Z_0-9]*[.]py:[0-9]+)", lines)[-6:],
+                    "classes": sorted(set(re.findall(r"\b[A-Z][a-zA-Z]*(?:Exception|Error)\b", lines)))[:4],
+                }
     complete = result.returncode == 0 and report["stage"] == "measured" and bool(report.get("checks"))
     report["passed"] = complete and all(report["checks"].values())
     save(report, "finished" if complete else report["stage"])
