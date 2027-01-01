@@ -244,6 +244,10 @@ def exercise(product, case, directory, row, pnpm):
     if api:
         flags = [] if product == "resana-core" else ["--all-packages"]
         invoke(src, "uv", "sync", "--locked", *flags)
+        if case.get("browser"):
+            # Some suites use Playwright's bundled shell and others the system binary.
+            row["step"] = "browser"
+            invoke(src, ".venv/bin/playwright", "install", "--only-shell", "chromium")
     else:
         package = json.loads((src / case.get("web", "apps/web") / "package.json").read_bytes())
         manager = json.loads((src / "package.json").read_bytes()).get("packageManager", "pnpm@12.14.0")

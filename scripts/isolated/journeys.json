@@ -483,5 +483,40 @@
       "apps/web/tests/unit/landing-scene.test.tsx",
       "apps/web/tests/unit/guide-art.test.tsx"
     ]
+  },
+  "core-reader": {
+    "kind": "api",
+    "product": "resana-core",
+    "browser": true,
+    "tests": [
+      "tests/integration/test_guide_navigation.py",
+      "tests/integration/test_isometric_layout.py",
+      "tests/integration/test_reference_browser.py"
+    ],
+    "source": [
+      "src/resana_core/web/static/reference/manual.js",
+      "src/resana_core/web/static/reference/manual.css",
+      "src/resana_core/web/static/iso.js",
+      "src/resana_core/web/static/section-art.js"
+    ]
+  },
+  "core-workspace": {
+    "kind": "api",
+    "product": "resana-core",
+    "browser": true,
+    "tests": [
+      "tests/integration/test_product_header.py",
+      "tests/integration/test_workspace_browser.py",
+      "tests/integration/test_enterprise_browser.py",
+      "tests/integration/test_date_fields.py",
+      "tests/integration/test_plan_browser.py",
+      "tests/integration/test_copilot_chat.py"
+    ],
+    "source": [
+      "src/resana_core/web/static/app.js",
+      "src/resana_core/web/static/workspace.js",
+      "src/resana_core/web/static/when.js",
+      "src/resana_core/web/static/copilot.js"
+    ]
   }
 }

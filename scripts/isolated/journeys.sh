@@ -26,12 +26,12 @@ if grep -q '"resana-core"' job/journeys.json; then
   tar -xzf "$mailpit" --no-same-owner -C /work mailpit
   rm -f "$mailpit"
 fi
-if grep -q '"core-dates"' job/journeys.json; then
+if grep -Eq '"core-dates"|"browser": true' job/journeys.json; then
   (
     umask 022
     apt-get -qq install -y --no-install-recommends chromium fonts-noto-core
   )
-  export CORE_TEST_CHROMIUM=/usr/bin/chromium
+  export CORE_TEST_CHROMIUM=/usr/bin/chromium PW_CHROMIUM_PATH=/usr/bin/chromium
 fi
 work=$(mktemp -d /work/journeys.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
