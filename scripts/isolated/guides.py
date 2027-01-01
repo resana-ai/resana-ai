@@ -1,6 +1,7 @@
 """Assemble the public manuals from pinned GitHub exports in a disposable sandbox."""
 
 import argparse
+import base64
 import gzip
 import hashlib
 import json
@@ -136,6 +137,48 @@ def pack(files):
                 result.addfile(entry, source)
 
 
+def check_shared_menus():
+    """Run the formatter from each Shared workspace's lock against Core's output."""
+    import yaml
+
+    versions = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for product in ("shafaf", "sohbat", "tavan", "tik", "vaght"):
+            repo = ROOT / (product + "-temp")
+            menu = repo / "apps/web/src/components/feature-chapters.ts"
+            lock = yaml.safe_load((repo / "pnpm-lock.yaml").read_bytes())
+            version = lock["importers"]["."]["devDependencies"]["prettier"]["version"]
+            if not re.fullmatch(r"3[.][0-9]+[.][0-9]+", version):
+                raise ValueError("Expected a stable Prettier 3 release")
+            expected = lock["packages"][f"prettier@{version}"]["resolution"]["integrity"]
+            target = Path(tmp) / version
+            archive = Path(tmp) / f"prettier-{version}.tgz"
+            if not archive.exists():
+                subprocess.run(
+                    [
+                        "curl", "--disable", "-fsS", "--retry", "3", "--max-time", "90",
+                        f"https://registry.npmjs.org/prettier/-/prettier-{version}.tgz",
+                        "--output", archive,
+                    ],
+                    check=True,
+                )
+            actual = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
+            if "sha512-" + actual != expected:
+                raise ValueError(f"Prettier integrity mismatch for {product}")
+            if not target.exists():
+                with tarfile.open(archive, "r:gz") as package:
+                    package.extractall(target, filter="data")
+            formatted = subprocess.check_output(
+                ["node", target / "package/bin/prettier.cjs", "--stdin-filepath", menu],
+                input=menu.read_bytes(),
+                cwd=repo,
+            )
+            if formatted != menu.read_bytes():
+                raise ValueError(f"Generated {product} menu differs from Prettier {version}")
+            versions[product] = version
+    return versions
+
+
 def build(products, revisions):
     if json.loads(PINS.read_text()) != revisions:
         raise ValueError("Workspace was fetched for different revisions")
@@ -175,6 +218,7 @@ def build(products, revisions):
         if not cases or any(case.find("skipped") is not None for case in cases):
             raise ValueError("Expected all guide tests to run")
 
+    menus = check_shared_menus()
     summary = {}
     for slug, code in codes.items():
         repo = ROOT / repo_name(code)
@@ -195,6 +239,7 @@ def build(products, revisions):
     result = {
         "revisions": revisions,
         "products": summary,
+        "shared_menu_formatters": menus,
         "tests": {"suites": TESTS, "passed": len(cases)},
         "offline": offline,
         "files": len(files),
