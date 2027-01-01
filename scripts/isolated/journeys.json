@@ -1663,5 +1663,36 @@
     "source": [
       "apps/api/src/pazira_api/api/v1/_shared.py"
     ]
+  },
+  "niroo-hydrate": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/tests/unit/landing-scene.test.tsx",
+      "apps/web/tests/unit/landing-startup.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/landing-scene.tsx",
+      "apps/web/src/components/landing-controls.tsx",
+      "apps/web/src/components/landing-model.ts",
+      "apps/web/src/styles/globals.css",
+      "apps/web/src/app/[locale]/(app)/layout.tsx"
+    ],
+    "prettier": true,
+    "newComponentTests": [
+      "apps/web/tests/unit/landing-startup.test.tsx"
+    ]
+  },
+  "jaryan-wrap": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/job-card.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/components/job-card.tsx"
+    ]
   }
 }
