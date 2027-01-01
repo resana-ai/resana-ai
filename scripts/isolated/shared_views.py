@@ -1,6 +1,7 @@
 """Black-box, signed-in keyboard and touch checks. Only per-step receipts leave the job."""
 
 import asyncio
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -173,7 +174,216 @@ async def command(page, header, mobile, label, *, choose):
     await expect(dialog).to_be_hidden()
 
 
-async def run_case(page, product, messages, base, issuer, email, password, first, second, lang, width, done):
+PANELS = {
+    "tik": (("/requests", "requests", "Requests", "درخواست‌ها"),
+            ("/verify", "verifyPage", "Verify a file", "بررسی مدرک")),
+    "vaght": (("/app/bookings", "bookings", "Bookings", "رزروها"),
+              ("/app/links", "links", "Booking links", "لینک‌های رزرو")),
+}
+
+
+async def reachable(node, minimum=24):
+    await expect(node).to_have_accessible_name(re.compile(r"\S"))
+    assert await node.evaluate("""(el, size) => {
+        const b = el.getBoundingClientRect();
+        return b.left >= -1 && b.right <= innerWidth + 1 && b.width >= size && b.height >= size
+          && el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    }""", minimum)
+
+
+async def geometry(stage):
+    result = await stage.evaluate("""node => ({
+        calm: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        parts: [...node.querySelectorAll('.iso-piece,.iso-cube')].map(el => el.getAttribute('transform')),
+        moving: node.getAnimations({subtree: true}).some(a => a.playState === 'running'
+          && a.effect?.getKeyframes().some(k => 'transform' in k || 'translate' in k))
+    })""")
+    assert result["calm"] and not result["moving"] and result["parts"]
+    return result["parts"]
+
+
+async def panel_routes(page, product, lang, labels, base, start, mobile, item, done):
+    panel = page.locator('main#main:visible figure[data-size="panel"]:visible')
+    stage = panel.locator(".iso-stage")
+    pins = stage.locator("button.iso-pin")
+    links = panel.locator(".iso-routes a[href]")
+    caption = panel.locator('figcaption span[aria-live="polite"]')
+    await expect(stage.locator(".iso-scene[data-live]")).to_be_visible()
+    await expect(stage).to_have_accessible_name(re.compile(r"\S"))
+    await expect(pins).to_have_count(2)
+    await expect(links).to_have_count(2)
+    await expect(caption).to_have_text(re.compile(r"\S"))
+    names = [row[2 if lang == "en" else 3] for row in PANELS[product]]
+    item.update(pins=0, destinations=0)
+    if not mobile:
+        await travel(page, pins.first)
+    await layout(page)
+    initial = await geometry(stage)
+    for index in (1, 0):
+        pin = pins.nth(index)
+        await expect(pin).to_have_accessible_name(names[index])
+        await expect(pin.locator('svg[aria-hidden="true"]')).to_be_visible()
+        await expect(pin).to_have_attribute("aria-pressed", "false")
+        before = await caption.inner_text()
+        if mobile:
+            await pin.tap()
+        else:
+            await page.keyboard.press("ArrowRight" if lang == "en" else "ArrowLeft")
+            await expect(pin).to_be_focused()
+            await page.keyboard.press("Enter")
+        await expect(pin).to_have_attribute("aria-pressed", "true")
+        await expect(stage.locator('[aria-pressed="true"]')).to_have_count(1)
+        await expect(panel.locator('.iso-routes li[data-active="true"] a')).to_have_accessible_name(names[index])
+        await expect(caption).not_to_have_text(before)
+        await expect(caption).to_have_text(re.compile(r"\S"))
+        await layout(page)
+        await reachable(pin, 43.9)
+        assert await geometry(stage) == initial
+        item["pins"] += 1
+    done("pins")
+
+    for index, (path, key, _, _) in enumerate(PANELS[product]):
+        await expect(stage.locator(".iso-scene[data-live]")).to_be_visible()
+        await stage.evaluate("el => { el.style.display = 'none' }")
+        await expect(stage).to_be_hidden()
+        link = links.nth(index)
+        await expect(link).to_have_accessible_name(names[index])
+        await expect(link).to_have_attribute("href", prefix(lang) + path)
+        await press(page, link, mobile)
+        await destination(page, base + prefix(lang) + path, lang, labels[key]["title"])
+        item["destinations"] += 1
+        response = await page.goto(base + start, wait_until="domcontentloaded")
+        assert response and response.ok
+        await destination(page, base + start, lang, labels[next(iter(ROUTES[product]))]["title"])
+    done("text-links")
+
+
+HOST = "/studioplanner"
+
+
+async def preview(page, link, path, title, base, lang, mobile):
+    """Visit the actual new tab. Defer the locale verdict until both links have been tried."""
+    href = await link.get_attribute("href")
+    assert href in (path, "/en" + path)
+    await expect(link).to_have_attribute("target", "_blank")
+    async with page.context.expect_page(timeout=15_000) as opened:
+        await press(page, link, mobile)
+    tab = await opened.value
+    try:
+        await tab.wait_for_url(lambda u: u in (base + path, base + "/en" + path), timeout=14_000)
+        actual = "en" if tab.url == base + "/en" + path else "fa"
+        await destination(tab, base + prefix(actual) + path, actual, title)
+        return actual == lang and href == prefix(lang) + path
+    finally:
+        await tab.close()
+
+
+async def calendar(page, labels, lang, mobile, event, view, done):
+    picker = page.get_by_role("region", name=labels["pickTime"], exact=True)
+    grid = picker.get_by_role("table")
+    month = picker.locator('h2[aria-live="polite"]')
+    days = grid.locator("tbody td button:enabled")
+    select = picker.get_by_role("combobox", name=labels["calendar"], exact=True)
+    await expect(select).to_have_value("jalali")
+    await expect(grid).to_have_attribute("aria-busy", "false", timeout=14_000)
+    # At month end there may be fewer than two bookable days. Follow the actual pager.
+    if await days.count() < 2:
+        before = await month.inner_text()
+        await press(page, picker.get_by_role("button", name=labels["nextMonth"], exact=True), mobile)
+        await expect(month).not_to_have_text(before)
+        await expect(grid).to_have_attribute("aria-busy", "false", timeout=14_000)
+    headers = ["Sa", "Su", "Mo", "Tu", "We", "Th", "Fr"] if lang == "en" else list("شیدسچپج")
+    await expect(grid.get_by_role("columnheader")).to_have_text(headers)
+    await expect(grid).to_have_accessible_name(await month.inner_text())
+    await expect(days.nth(1)).to_be_visible()
+    if not mobile:
+        await travel(page, days.first)
+        for key, index in (("Tab", 1), ("Shift+Tab", 0), ("Tab", 1)):
+            await page.keyboard.press(key)
+            await expect(days.nth(index)).to_be_focused()
+
+    async def selection(cal):
+        await expect(grid).to_have_attribute("aria-busy", "false", timeout=14_000)
+        await expect(grid).to_have_accessible_name(await month.inner_text())
+        chosen = grid.locator('button[aria-pressed="true"]')
+        await expect(chosen).to_have_count(1)
+        await expect(chosen).to_be_enabled()
+        name = await chosen.get_attribute("aria-label")
+        assert name and (await chosen.inner_text()).strip() in name
+        slots = page.get_by_role("region", name=name, exact=True).locator("li button")
+        await expect(slots.first).to_be_visible(timeout=14_000)
+        times = await slots.all_inner_texts()
+        assert times and all(re.fullmatch(r"\d{1,2}:\d{2}", t) for t in times)
+        await expect(slots.first).to_have_accessible_name(times[0])
+        assert await select.input_value() == cal
+        return chosen, name, slots, times
+
+    def slot_read(cal):
+        return page.expect_response(lambda r: (
+            urlsplit(r.url).path == f'/api/v/event-types/{event["id"]}/slots'
+            and parse_qs(urlsplit(r.url).query).get("cal") == [cal]
+        ), timeout=14_000)
+
+    async with slot_read("jalali") as read:
+        await press(page, days.nth(1), mobile)
+    response = await read.value
+    assert response.ok
+    requested = parse_qs(urlsplit(response.url).query)
+    assert requested["from"] == requested["to"]
+    chosen, day, slots, times = await selection("jalali")
+    await expect(days.nth(1)).to_have_attribute("aria-pressed", "true")
+    await reachable(chosen)
+    # A slot click would reserve it. Verify actionability without committing.
+    if mobile:
+        await slots.first.tap(trial=True)
+    else:
+        await travel(page, slots.first)
+    await reachable(slots.first)
+    await layout(page)
+    view["slot_count"] = len(times)
+    done("date-grid")
+
+    before = await month.inner_text()
+    async with slot_read("gregorian") as read:
+        if mobile:
+            await select.tap(trial=True)
+            await select.select_option("gregorian")
+        else:
+            await travel(page, select)
+            await page.keyboard.press("End")
+    response = await read.value
+    assert response.ok
+    updated = parse_qs(urlsplit(response.url).query)
+    view["same_date"] = updated["from"] == updated["to"] == requested["from"]
+    assert view["same_date"]
+    await expect(month).not_to_have_text(before)
+    chosen, new_day, _, updated_times = await selection("gregorian")
+    target = date.fromisoformat(requested["from"][0])
+    assert day != new_day and times == updated_times
+    assert int(await chosen.inner_text()) == target.day
+    assert await chosen.evaluate("el => el.closest('td').cellIndex") == (target.weekday() + 2) % 7
+    await layout(page)
+    done("calendar-switch")
+
+
+async def guest_booking(guest, base, lang, mobile, event, archived, labels, view, done):
+    page = await guest.new_page()
+    home = prefix(lang) + HOST
+    await page.goto(base + home)
+    await destination(page, base + home, lang, "Studio Planner")
+    main = page.locator("main#main:visible")
+    await expect(main.get_by_text(archived["title"], exact=True)).to_have_count(0)
+    path = home + "/" + event["slug"]
+    link = main.locator(f'a[href="{path}"]')
+    await expect(link).to_have_accessible_name(re.compile(re.escape(event["title"])))
+    await press(page, link, mobile)
+    await destination(page, base + path, lang, event["title"])
+    done("public-list")
+    await calendar(page, labels["book"], lang, mobile, event, view, done)
+
+
+async def run_case(page, product, messages, base, issuer, email, password, first, second, lang, width,
+                   done, view, new_guest):
     mobile = width == 375
     labels = messages[lang]
     shell = labels["shell"]
@@ -236,6 +446,7 @@ async def run_case(page, product, messages, base, issuer, email, password, first
     await command(page, header, mobile, shell[home], choose=True)
     await expect_page(home)
     done("command-return")
+    await panel_routes(page, product, lang, labels, base, start, mobile, view, done)
 
     # Two distinct records prevent an empty list or an inert filter from passing.
     field = "name_" + lang if product == "tik" else "title"
@@ -273,6 +484,14 @@ async def run_case(page, product, messages, base, issuer, email, password, first
         cancel = alert.get_by_role("button", name=labels["common"]["cancel"], exact=True)
         await press(page, opener, mobile)
         await expect(cancel).to_be_focused()
+        await expect(alert).to_have_accessible_description(labels["packages"]["archiveBody"])
+        confirm = alert.get_by_role("button", name=labels["packages"]["archive"], exact=True)
+        for key in ("Tab", "Shift+Tab"):
+            for control in (confirm, cancel):
+                await page.keyboard.press(key)
+                await expect(control).to_be_focused()
+                await reachable(control)
+        done("dialog-order")
         await escape(page, alert, opener)
         await press(page, opener, mobile)
         await expect(cancel).to_be_focused()
@@ -290,6 +509,10 @@ async def run_case(page, product, messages, base, issuer, email, password, first
         await expect(main.locator('input[name="title"]')).to_have_value(title)
         await expect(main.locator('input[name="slug"]')).to_have_value(first["slug"])
         done("event-detail")
+        public = HOST + "/" + first["slug"]
+        link = main.locator(f'a[target="_blank"][href$="{public}"]')
+        view["event_locale"] = await preview(page, link, public, title, base, lang, mobile)
+        done("event-preview")
         # Follow the rendered breadcrumb before judging its destination. A correct
         # title on the detail page does not prove that the return link keeps EN.
         crumb = main.locator('nav[aria-label="breadcrumb"]').get_by_role(
@@ -301,6 +524,19 @@ async def run_case(page, product, messages, base, issuer, email, password, first
         await expect_page(home)
         await expect(primary).to_be_visible()
         done("breadcrumb-return")
+        dashboard = prefix(lang) + "/app"
+        await rail(page, header, shell, mobile, start, dashboard, shell["today"])
+        await destination(page, base + dashboard, lang, labels["today"]["title"])
+        link = main.get_by_role("link", name=labels["today"]["viewPage"], exact=True)
+        view["host_locale"] = await preview(page, link, HOST, "Studio Planner", base, lang, mobile)
+        done("host-preview")
+        guest = await new_guest()
+        try:
+            await guest_booking(guest, base, lang, mobile, first, second, labels, view, done)
+        finally:
+            await guest.close()
+        assert view["host_locale"] and view["event_locale"]
+        done("preview-locale")
 
 
 async def inspect_workspace(product, repo, issuer, base, email, password, first, second):
@@ -326,34 +562,42 @@ async def inspect_workspace(product, repo, issuer, base, email, password, first,
                     checkpoint(product, "browser", cases=cases)
 
                 checkpoint(product, "browser", cases=cases)
-                context = await browser.new_context(
-                    viewport={"width": width, "height": 812 if width == 375 else 940},
-                    has_touch=width == 375, is_mobile=width == 375, reduced_motion="reduce",
-                    locale="fa-IR" if lang == "fa" else "en-US", timezone_id="Asia/Tehran",
-                    service_workers="block", color_scheme="dark",
-                )
-                page = await context.new_page()
-                page.set_default_timeout(9_000)
-                page.set_default_navigation_timeout(20_000)
                 errors = []
                 blocked = []
 
-                async def guard(route):
-                    request = route.request
-                    if request.url.startswith((base + "/", issuer + "/")) and (
-                        request.method in ("GET", "HEAD")
-                        or (request.url == issuer + "/signin" and request.method == "POST")
-                    ):
-                        return await route.continue_()
-                    blocked.append(1)
-                    await route.abort()
+                async def open_context(*, signed_in=False):
+                    ctx = await browser.new_context(
+                        viewport={"width": width, "height": 812 if width == 375 else 940},
+                        has_touch=width == 375, is_mobile=width == 375, reduced_motion="reduce",
+                        locale="fa-IR" if lang == "fa" else "en-US", timezone_id="Asia/Tehran",
+                        service_workers="block", color_scheme="dark",
+                    )
+                    ctx.set_default_timeout(9_000)
+                    ctx.set_default_navigation_timeout(20_000)
+                    ctx.on("page", lambda tab: tab.on("pageerror", lambda _: errors.append(1)))
 
-                await context.route("**/*", guard)
-                page.on("pageerror", lambda _: errors.append(1))
+                    async def guard(route):
+                        request = route.request
+                        local = request.url.startswith(base + "/") or (
+                            signed_in and request.url.startswith(issuer + "/")
+                        )
+                        if local and (
+                            request.method in ("GET", "HEAD")
+                            or (signed_in and request.url == issuer + "/signin" and request.method == "POST")
+                        ):
+                            return await route.continue_()
+                        blocked.append(1)
+                        await route.abort()
+
+                    await ctx.route("**/*", guard)
+                    return ctx
+
+                context = await open_context(signed_in=True)
+                page = await context.new_page()
                 try:
                     async with asyncio.timeout(95):
                         await run_case(page, product, messages, base, issuer, email, password,
-                                       first, second, lang, width, done)
+                                       first, second, lang, width, done, item, open_context)
                         await layout(page)
                         assert not errors and not blocked and len(context.pages) == 1
                         assert item["verified"] == list(expected)

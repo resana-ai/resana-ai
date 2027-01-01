@@ -167,6 +167,7 @@ def workflow_revisions(task, pairs, revisions):
     assignments = {
         "hire-nav": {"niroo-weight", "niroo-owner", "niroo-weight+niroo-owner",
                      "niroo-weight+niroo-owner+niroo-projection", "core-niroo-phone"},
+        "shared-nav": {"vaght-preview"},
         "applicant-nav": {"kadr-routing"},
         "career-model": {"jaryan-schema", "core-refine", "jooya-letter", "masir-quiet",
                          "core-schemas", "core-refine+core-schemas"},
@@ -231,7 +232,7 @@ def main():
     if budget and task != "hire-nav":
         raise ValueError("Select hire-nav for Niroo Lighthouse measurements")
     if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark", "public",
-                                 "inference", "hire-nav", "applicant-nav", "career-model"}:
+                                 "inference", "hire-nav", "shared-nav", "applicant-nav", "career-model"}:
         raise ValueError("This task does not accept previews")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")

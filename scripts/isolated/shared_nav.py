@@ -21,9 +21,13 @@ PRODUCTS = ("tik", "vaght")
 MATRIX = (("en", 1440), ("fa", 375), ("fa", 1440), ("en", 375))
 STEPS = (
     "signin", "header", "account", "theme", "language", "feature-menu",
-    "navigation", "command-dialog", "command-return", "filter",
+    "navigation", "command-dialog", "command-return", "pins", "text-links", "filter",
 )
-DETAIL = {"tik": ("archive-cancel",), "vaght": ("event-detail", "breadcrumb-return")}
+DETAIL = {
+    "tik": ("dialog-order", "archive-cancel"),
+    "vaght": ("event-detail", "event-preview", "breadcrumb-return", "host-preview",
+              "public-list", "date-grid", "calendar-switch", "preview-locale"),
+}
 SUITE = "tests/integration/test_shared_navigation.py"
 
 
@@ -90,7 +94,11 @@ def exercise(product, urls):
         process.returncode == 0 and "1 passed" in raw and zero
         and row["phase"] == "unchanged"
         and set(cases) == {f"{lang}-{width}" for lang, width in MATRIX}
-        and all(item.get("passed") is True
+        and all(item.get("passed") is True and item["pins"] == item["destinations"] == 2
+                and (product != "vaght" or (
+                    item["host_locale"] and item["event_locale"]
+                    and item["same_date"] and item["slot_count"] > 0
+                ))
                 and item["verified"] == [*STEPS, *DETAIL[product]] for item in cases.values())
     )
     extra = {} if ok else {"locations": re.findall(
