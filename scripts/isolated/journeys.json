@@ -1740,5 +1740,56 @@
     "source": [
       "apps/web/src/components/filter-bar.tsx"
     ]
+  },
+  "fori-filters": {
+    "product": "fori",
+    "kind": "web",
+    "web": "apps/manager",
+    "tests": [
+      "apps/manager/src/components/filter-bar.test.tsx",
+      "apps/manager/src/components/ui.test.tsx"
+    ],
+    "source": [
+      "apps/manager/src/components/filter-bar.tsx"
+    ],
+    "prettier": true
+  },
+  "moaref-filters": {
+    "product": "moaref",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-bar.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ],
+    "prettier": true
+  },
+  "tik-filters": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-bar.test.tsx",
+      "apps/web/src/components/table-tools.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ],
+    "prettier": true
+  },
+  "tavan-filters": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-bar.test.tsx",
+      "apps/web/src/components/table-tools.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ],
+    "prettier": true
   }
 }
