@@ -50,7 +50,7 @@ def load(product):
     return json.loads(target.read_bytes())
 
 
-def main():
+def inputs():
     if not (Path("/work/.resana-opensandbox").is_file() and __debug__) or any(
         os.environ.get(name) for name in ("OPENROUTER_API_KEY", "GITHUB_TOKEN", "GH_TOKEN")
     ):
@@ -60,12 +60,10 @@ def main():
         re.fullmatch("[0-9a-f]{40}", sha) for sha in pins.values()
     ):
         raise ValueError("The registry requires ten products and Core")
-    started = monotonic()
-    result = dict(revisions=pins, passed=False, adapter_only=["niroo"])
-    def save(phase):
-        result.update(phase=phase, seconds=round(monotonic() - started, 2))
-        RESULT.write_text(json.dumps(result, indent=2) + "\n")
+    return pins
 
+
+def assemble(pins, result, save):
     save("checkout")
     guides.ROOT.mkdir()
     ROOT.mkdir()
@@ -87,6 +85,18 @@ def main():
     (ROOT / "inventory.json").write_text(json.dumps(inventory))
     save("core")
     execute(CORE, ["uv", "sync", "--locked"])
+    return inventory
+
+
+def main():
+    pins = inputs()
+    started = monotonic()
+    result = dict(revisions=pins, passed=False, adapter_only=["niroo"])
+    def save(phase):
+        result.update(phase=phase, seconds=round(monotonic() - started, 2))
+        RESULT.write_text(json.dumps(result, indent=2) + "\n")
+
+    inventory = assemble(pins, result, save)
     suite = "tests/integration/test_product_registry_snapshot.py"
     shutil.copyfile(guides.JOB / "registry_test.py", CORE / suite)
     shutil.copyfile(guides.JOB / "registry_fixtures.py", CORE / "tests/integration/registry_fixtures.py")

@@ -234,7 +234,14 @@ def main():
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
-    elif task == "registry":
+    elif task in {"registry", "inference"}:
+        if task == "inference":
+            suite = os.environ.get("INFERENCE_SUITE") or "kadr"
+            if suite not in {"kadr", "hire", "shared"}:
+                raise ValueError("Unknown inference suite")
+            (JOB / "inference-suite").write_text(suite)
+            for name in ("inference.py", "core_inference.py"):
+                shutil.copyfile(SOURCE / name, JOB / name)
         for name in ("guides", "theme", "refine", "journeys", "registry", "registry_exports",
                      "registry_fixtures", "registry_test"):
             shutil.copyfile(SOURCE / (name + ".py"), JOB / (name + ".py"))

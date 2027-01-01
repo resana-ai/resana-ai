@@ -18,7 +18,7 @@ print(json.dumps(receipt))
 PY
 case "$1" in
   runtime) exit 0 ;;
-  guides|screens|packages|intake|theme|benchmark|journeys|registry|career|public|hire-nav|shared-nav|talent-nav|hire-panels|shared-panels|team-nav)
+  guides|screens|packages|intake|theme|benchmark|journeys|registry|career|public|hire-nav|shared-nav|talent-nav|hire-panels|shared-panels|team-nav|inference)
     export DEBIAN_FRONTEND=noninteractive
     sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
     echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80retry
@@ -38,7 +38,7 @@ case "$1" in
   intake) bash job/intake.sh ;;
   benchmark) bash job/benchmark.sh "$(cat job/sample)" ;;
   theme) bash job/theme.sh ;;
-  journeys|registry) bash job/journeys.sh "$1" ;;
+  journeys|registry|inference) bash job/journeys.sh "$1" ;;
   public) bash job/public.sh ;;
   shared-nav) bash job/shared_nav.sh ;;
   hire-nav) bash job/hire-nav/run.sh ;;

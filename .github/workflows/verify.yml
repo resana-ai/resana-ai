@@ -6,9 +6,14 @@ on:
       task:
         description: Verification to run in a fresh OpenSandbox
         type: choice
-        options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys, registry, career, public, hire-nav, shared-nav, talent-nav, hire-panels, shared-panels, team-nav]
+        options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys, registry, career, public, hire-nav, shared-nav, talent-nav, hire-panels, shared-panels, team-nav, inference]
         default: runtime
         required: true
+      inference_suite:
+        description: Bilingual prompt set for the OpenSandbox CPU inference task
+        type: choice
+        options: [kadr, hire, shared]
+        default: kadr
       sample:
         description: Synthetic Kadr documents for the benchmark task
         type: choice
@@ -58,6 +63,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEWS: ${{ inputs.previews }}
+          INFERENCE_SUITE: ${{ inputs.inference_suite }}
           SAMPLE: ${{ inputs.sample }}
           CANDIDATE: ${{ inputs.candidate }}
           RELEASES: ${{ inputs.releases }}

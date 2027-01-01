@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 suite=${1:-journeys}
-[[ "$suite" == journeys || "$suite" == registry ]]
+[[ "$suite" == journeys || "$suite" == registry || "$suite" == inference ]]
 cd /work
 [[ -s .resana-opensandbox && ! -e /var/run/docker.sock && $(id -u) == 0 ]]
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC
@@ -15,14 +15,20 @@ export NODE_OPTIONS=--max-old-space-size=2400 GOMAXPROCS=2 RAYON_NUM_THREADS=2
     postgresql-17 postgresql-client-17 util-linux fontconfig fonts-dejavu-core libmagic1 \
     libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libcairo2
 )
+if [[ "$suite" == inference ]]; then
+  (
+    umask 022
+    apt-get -qq install -y --no-install-recommends libgomp1 libcurl4t64
+  )
+fi
 # Core and Pazir use fresh loopback Valkey instances with no persistence.
-if [[ "$suite" == registry ]] || grep -Eq '"resana-core"|"pazir"' job/journeys.json; then
+if [[ "$suite" == registry || "$suite" == inference ]] || grep -Eq '"resana-core"|"pazir"' job/journeys.json; then
   (
     umask 022
     apt-get -qq install -y --no-install-recommends valkey-server
   )
 fi
-if [[ "$suite" == registry ]] || grep -q '"resana-core"' job/journeys.json; then
+if [[ "$suite" == registry || "$suite" == inference ]] || grep -q '"resana-core"' job/journeys.json; then
   mailpit=$(mktemp)
   curl -fLsS --retry 3 --max-time 120 \
     https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz -o "$mailpit"
