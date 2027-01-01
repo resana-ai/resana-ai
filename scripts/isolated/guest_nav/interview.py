@@ -119,19 +119,41 @@ async def interview(j, db, user):
     await j.panel()
 
     j.step("filter")
-    options = page.locator(f'main a[href^="{route}/tpl_"]:visible')
+    # The rehearsal has its own link to the selected role. Count directory
+    # cards independently so a second entry point cannot hide a missing card.
+    options = page.locator(f'main ul > li a[href^="{route}/tpl_"]:visible')
+    rehearsal = page.locator("main #rehearsal")
+    full = rehearsal.locator(f'a[href^="{route}/tpl_"]:visible')
+    choices = rehearsal.locator("select option")
     await expect(options.nth(1)).to_be_visible()
     total = await options.count()
+    await expect(choices).to_have_count(total)
+    view["initial_cards"] = total
     form = page.locator("main form:has(select[name=role])")
     role = form.locator('select[name="role"]')
+    tpl = route + "/tpl_general"
+
+    async def filtered_results():
+        await expect(role).to_have_value("general")
+        view[view["step"] + "_counts"] = {
+            "cards": await options.count(), "rehearsal_roles": await choices.count(),
+            "rehearsal_links": await full.count(),
+        }
+        await expect(options).to_have_count(1)
+        await expect(options).to_have_attribute("href", tpl)
+        await expect(options).to_have_accessible_name(labels["details"])
+        await expect(choices).to_have_count(1)
+        await expect(rehearsal.locator("select")).to_have_value("tpl_general")
+        await expect(full).to_have_count(1)
+        await expect(full).to_have_attribute("href", tpl)
+        await expect(full).to_have_accessible_name("Full role practice" if j.lang == "en" else "تمرین کامل نقش")
+
     await j.choose(role, "general")
     await j.action(form.locator('button[type="submit"]'))
     await page.wait_for_url(lambda url: urlsplit(url).path == route
                             and parse_qs(urlsplit(url).query).get("role") == ["general"])
     filtered = page.url
-    await expect(options).to_have_count(1)
-    tpl = route + "/tpl_general"
-    await expect(options).to_have_attribute("href", tpl)
+    await filtered_results()
     await j.action(options)
     await expect(page).to_have_url(j.web + tpl)
     panel = page.locator('main form:has(input[name="template_id"])')
@@ -140,12 +162,10 @@ async def interview(j, db, user):
     j.step("restore")
     await page.go_back(wait_until="domcontentloaded")
     await expect(page).to_have_url(filtered)
-    await expect(role).to_have_value("general")
-    await expect(options).to_have_count(1)
-    await expect(options).to_have_attribute("href", tpl)
+    await filtered_results()
     assert total > 1
     j.step("template")
-    await j.action(options)
+    await j.action(full)
     await expect(page).to_have_url(j.web + tpl)
     await expect(panel.locator('input[name="template_id"]')).to_have_value("tpl_general")
     await expect(panel.locator("select[name=language]")).to_have_value(j.lang)
