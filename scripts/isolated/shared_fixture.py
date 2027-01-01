@@ -208,9 +208,17 @@ async def seed(api):
         await create("host", username="studioplanner", display_name="Studio Planner", time_zone="Asia/Tehran")
         first = await create("event-types", slug="studio-review", title="Studio review", durations=[45],
                              status="active", locations=[{"kind": "phone", "phone_by": "host"}])
-        second = await create("event-types", slug="edit-room", title="Editing team", durations=[30],
-                              status="active", locations=[{"kind": "phone", "phone_by": "host"}])
-    assert first["id"] != second["id"] and first["status"] == second["status"] == "active"
+        # A free host has one active slot. Verify the limit before creating the
+        # second, archived event. Both records still appear in the full list.
+        extra = {"slug": "edit-room", "title": "Editing team", "durations": [30],
+                 "locations": [{"kind": "phone", "phone_by": "host"}]}
+        limit = await api.post("/v1/event-types", headers={"Idempotency-Key": str(uuid4())},
+                               json={**extra, "status": "active"})
+        checkpoint(PRODUCT, "free-limit", second_active_status=limit.status_code)
+        assert limit.status_code == 402 and "plan-limit-reached" in limit.text
+        second = await create("event-types", status="archived", **extra)
+    assert first["id"] != second["id"] and first["status"] == "active"
+    assert second["status"] == ("active" if PRODUCT == "tik" else "archived")
     return first, second
 
 
