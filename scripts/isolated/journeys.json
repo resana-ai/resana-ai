@@ -757,7 +757,9 @@
     "tests": [
       "apps/web/src/app/[locale]/app/host-time.test.ts",
       "apps/web/src/app/[locale]/app/availability/explain.test.tsx",
-      "apps/web/src/lib/tz.test.ts"
+      "apps/web/src/lib/tz.test.ts",
+      "apps/web/src/components/action-form.test.tsx",
+      "apps/web/src/components/action-form-progress.test.tsx"
     ],
     "source": [
       "apps/web/src/lib/tz.ts",
@@ -766,7 +768,8 @@
       "apps/web/src/app/[locale]/app/host-time.ts",
       "apps/web/src/app/[locale]/app/bookings/actions.ts",
       "apps/web/src/app/[locale]/app/availability/actions.ts",
-      "apps/web/src/app/[locale]/app/availability/editors.tsx"
+      "apps/web/src/app/[locale]/app/availability/editors.tsx",
+      "apps/web/src/components/action-form.tsx"
     ],
     "prettier": true
   },
@@ -812,6 +815,29 @@
     ],
     "source": [
       "apps/api/src/fori_api/services/requisitions.py"
+    ]
+  },
+  "tavan-author": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/org/item-workflows.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/org/items/actions.ts"
+    ],
+    "prettier": true
+  },
+  "jaryan-day": {
+    "product": "jaryan",
+    "kind": "api",
+    "tests": [
+      "services/jaryan-api/tests/test_application_day.py",
+      "services/jaryan-api/tests/test_follow_ups.py"
+    ],
+    "source": [
+      "services/jaryan-api/app/services/tracker.py"
     ]
   }
 }

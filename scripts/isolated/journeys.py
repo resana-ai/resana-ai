@@ -80,6 +80,8 @@ def database(product):
                 "TEST_DISPOSABLE_POSTGRES": f"postgresql+asyncpg://{host}/{db}",
                 product.upper() + "_TEST_PG_ADMIN": f"postgresql://{host}/postgres",
             }
+            if product == "jaryan":
+                urls["JARYAN_TEST_DATABASE_URL"] = urls["TEST_DISPOSABLE_POSTGRES"]
             if product == "tajrobe":
                 urls["TEST_DATABASE_URL"] = urls["TEST_DISPOSABLE_POSTGRES"]
             if product == "niroo":
@@ -218,6 +220,9 @@ def quality(src, case):
             # Mirror the monorepo source roots and pytest's imports from conftest.
             paths_for_check = ("apps/api/src", "apps/worker/src", "apps/api/tests")
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / p) for p in paths_for_check)}
+        if label == "mypy" and case.get("product") == "jaryan":
+            roots = ("services/jaryan-api", "tests/support", "libs/jaryan-common/src")
+            env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / path) for path in roots)}
         if label == "mypy" and case.get("product") == "kadr":
             env = {**os.environ, "MYPYPATH": str(src / "apps/api/tests/integration")}
         result = invoke(root, *command, env=env, check=False)

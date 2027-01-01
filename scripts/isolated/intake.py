@@ -85,7 +85,7 @@ def run_suite(group, targets):
             "OMP_THREAD_LIMIT": "1",
             "OPENBLAS_NUM_THREADS": "1",
         }
-        args = [sys.executable, "-m", "pytest", "-q", "--tb=no", "--junitxml", report]
+        args = [sys.executable, "-m", "pytest", "-q", "--tb=short", "--junitxml", report]
         if group == "unit":
             args += [
                 "--cov=kadr_intake.resume_fields",
@@ -110,6 +110,17 @@ def run_suite(group, targets):
         for case in cases:
             name = case.get("name", "").split("[", 1)[0]
             if any(child.tag in {"failure", "error", "skipped"} for child in case):
+                if group == "unit" and name in {
+                    "test_exact_work_heading_allows_two_ocr_confirmations_only_inside_its_section",
+                    "test_preserve_dates_first_when_the_two_printed_dots_look_like_digits",
+                }:
+                    # Show only file names, line numbers and exception types on synthetic cases.
+                    for item in case:
+                        if item.tag in ("error", "failure"):
+                            sites = re.findall(r"([a-z_0-9]+\.py:\d+)", item.text or "")
+                            reason = (item.get("message") or "").split(":")[0].split(" ")[0]
+                            print("unit diagnostic", name, sites[-6:],
+                                  reason if re.fullmatch("[A-Za-z]{1,32}", reason) else "-")
                 failed.add(name if re.fullmatch(r"test_[a-z0-9_]+", name) else "collection")
             else:
                 counts[name] += 1
