@@ -1223,5 +1223,53 @@
       "services/jaryan-web/src/lib/jobs.ts",
       "services/jaryan-web/src/app/[locale]/(public)/jobs/page.tsx"
     ]
+  },
+  "pazir-wages": {
+    "product": "pazir",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/record-numbers.test.tsx",
+      "apps/web/src/components/forms.test.tsx",
+      "apps/web/src/lib/form.test.ts",
+      "apps/web/src/components/form-kit.test.tsx",
+      "apps/web/src/i18n/messages.test.ts",
+      "apps/web/src/components/probation-submit.test.ts"
+    ],
+    "source": [
+      "apps/web/src/components/record-forms.tsx",
+      "apps/web/src/components/wage-note.tsx",
+      "apps/web/src/lib/actions.ts",
+      "apps/web/src/lib/form.ts",
+      "apps/web/src/lib/toman.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "tavan-summary": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/wallet-pages.test.tsx",
+      "apps/web/src/components/table-tools.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/me/badges/page.tsx",
+      "apps/web/src/app/[locale]/(app)/dashboard/page.tsx"
+    ],
+    "prettier": true
+  },
+  "tavan-wallet": {
+    "product": "tavan",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_wallet_pages.py",
+      "apps/api/tests/integration/test_badges.py"
+    ],
+    "source": [
+      "apps/api/src/tavan_api/api/v1/badges.py"
+    ]
   }
 }
