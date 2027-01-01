@@ -18,7 +18,7 @@ print(json.dumps(receipt))
 PY
 case "$1" in
   runtime) exit 0 ;;
-  guides|screens|packages|intake|theme|benchmark|journeys)
+  guides|screens|packages|intake|theme|benchmark|journeys|career)
     export DEBIAN_FRONTEND=noninteractive
     sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
     echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80retry
@@ -39,6 +39,13 @@ case "$1" in
   benchmark) bash job/benchmark.sh "$(cat job/sample)" ;;
   theme) bash job/theme.sh ;;
   journeys) bash job/journeys.sh ;;
+  career)
+    directory=$(mktemp -d /work/career.XXXXXXXX)
+    trap 'rm -rf -- "$directory"' EXIT
+    export HOME="$directory"
+    export GOMAXPROCS=2 RAYON_NUM_THREADS=2 NODE_OPTIONS=--max-old-space-size=2800
+    python -B -u job/career.py
+    ;;
   guides|screens)
     bash job/guides.sh
     if [[ "$1" == screens ]]; then bash job/screens.sh; fi

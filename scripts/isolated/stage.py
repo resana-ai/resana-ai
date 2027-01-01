@@ -191,6 +191,20 @@ def main():
     shutil.copyfile(ROOT / "scripts/products.json", JOB / "products.json")
     if task == "journeys":
         journeys(previews)
+    elif task == "career":
+        for name in ("guides.py", "refine.py", "theme.py", "career.py"):
+            shutil.copyfile(SOURCE / name, JOB / name)
+        (JOB / "career").mkdir()
+        for path in (SOURCE / "career").iterdir():
+            if (path.is_file() and not path.is_symlink()
+                    and re.fullmatch(r"(?:[a-z_]+[.]py|run[.]sh)", path.name)):
+                shutil.copyfile(path, JOB / "career" / path.name)
+        # Only the public main of each application. No unreviewed previews.
+        products = ("resana-core", "jaryan", "masir", "jooya")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
+        print(json.dumps(revisions, indent=2))
     elif task == "packages":
         packages(pairs)
     elif task in {"intake", "benchmark"}:
@@ -208,7 +222,7 @@ def main():
                 raise ValueError("Freeze the benchmark candidate at the current public Kadr revision")
             shutil.copyfile(SOURCE / "corpus.py", JOB / "corpus.py")
             if sample == "development":
-                for module in ("shapes.py", "scan_contacts.py"):
+                for module in ("shapes.py", "scan_contacts.py", "work_years.py"):
                     shutil.copyfile(SOURCE / module, JOB / module)
             (JOB / "sample").write_text(sample + "\n")
         (JOB / "revisions.json").write_text(json.dumps(revisions))

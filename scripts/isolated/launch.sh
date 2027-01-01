@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_KIND:-}" == github-hosted ]]
-[[ "${TASK:-}" =~ ^(runtime|packages|guides|screens|intake|theme|benchmark|journeys)$ ]]
+[[ "${TASK:-}" =~ ^(runtime|packages|guides|screens|intake|theme|benchmark|journeys|career)$ ]]
 root=${RUNNER_TEMP:?}
 server=$root/server/bin/opensandbox-server
 client=$root/client/bin/osb

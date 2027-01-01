@@ -6,7 +6,7 @@ on:
       task:
         description: Verification to run in a fresh OpenSandbox
         type: choice
-        options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys]
+        options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys, career]
         default: runtime
         required: true
       sample:

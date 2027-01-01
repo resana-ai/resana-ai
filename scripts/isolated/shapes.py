@@ -166,6 +166,11 @@ def reread_work(totals, labels, inputs, prepared, canonical):
     from kadr_common.ocr_scan import aligned_scan
     from kadr_intake import work_block
 
+    if find_spec("work_years"):
+        from work_years import measure
+    else:
+        measure = None
+
     def describe(tag, page, record, expected):
         role, company, start, end = expected[0]
         rows = [clean_fa(line) for line in page.splitlines() if line.strip()]
@@ -238,6 +243,8 @@ def reread_work(totals, labels, inputs, prepared, canonical):
                 if image.width * image.height > 10000000 or max(image.size) > 6000:
                     continue
                 gray = aligned_scan(image) or image.convert("L")
+            if measure is not None:
+                measure(totals, gray, expected, page, canonical, deadline)
             frame = gray.point(lambda value: 255 if value < 120 else 0).getbbox()
             crop = work_block._crop(gray, block) if block else None
             if block:
@@ -277,7 +284,7 @@ def collect(labels, inputs, prepared, canonical):
         "pdf_groups", "pdf_work", "pdf_work_text", "pdf_work_labels", "pdf_work_dates",
         "work_visible", "work_placement", "work_reread", "work_confirmation",
         "work_year_direction", "work_budget",
-        "work_prefix", "work_year_changes",
+        "work_prefix", "work_year_changes", "work_glyphs",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
