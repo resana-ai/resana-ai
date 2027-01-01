@@ -2198,7 +2198,9 @@
       "apps/api/tests/integration/test_identity_evidence.py",
       "apps/api/tests/unit/test_identity_contacts.py",
       "apps/api/tests/integration/test_namesake_review.py",
-      "apps/api/tests/unit/test_duplicate_evidence.py"
+      "apps/api/tests/unit/test_duplicate_evidence.py",
+      "apps/api/tests/integration/test_contact_review.py",
+      "apps/api/tests/integration/test_applicant_identity.py"
     ],
     "source": [
       "apps/api/src/kadr_api/services/candidates.py",
@@ -2350,5 +2352,28 @@
     "source": [
       "apps/web/src/components/command-palette.tsx"
     ]
+  },
+  "kadr-tags": {
+    "product": "kadr",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/test/tag-editor.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/application/tag-editor.tsx"
+    ]
+  },
+  "niroo-calendar": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/tests/unit/candidate-decision.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/date-time.tsx"
+    ],
+    "prettier": true
   }
 }
