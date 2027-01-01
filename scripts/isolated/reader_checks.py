@@ -171,6 +171,7 @@ class Visit:
                 q("chapters-toggle").ariaLabel === drawer && q("chapters").ariaLabel === drawer &&
                 q("chapters-toggle").getAttribute("aria-controls") === "chapters" &&
                 q("mobile-find").ariaLabel === search && q("find-topic").ariaLabel === search &&
+                q("mobile-find").getAttribute("aria-controls") === "chapters" &&
                 q("drawer-close").ariaLabel === (fa?"بستن فهرست":"Close menu") &&
                 q("query").ariaLabel === (fa?"جست‌وجو در این بخش":"Search this section") &&
                 q("language").ariaLabel && q("theme").ariaLabel &&
@@ -182,6 +183,7 @@ class Visit:
                     self.activate("#" + opener)
                     require(page.evaluate("""() => document.activeElement.id==="find-topic" &&
                       document.querySelector("#chapters-toggle").ariaExpanded==="true" &&
+                      document.querySelector("#mobile-find").ariaExpanded==="true" &&
                       document.querySelector("#content").inert && document.querySelector("header").inert
                     """), "open")
                     page.keyboard.press("Shift+Tab")
@@ -192,6 +194,7 @@ class Visit:
                     require(page.evaluate("""opener => document.activeElement.id===opener &&
                       !document.querySelector("#chapters.visible") &&
                       document.querySelector("#chapters-toggle").ariaExpanded==="false" &&
+                      document.querySelector("#mobile-find").ariaExpanded==="false" &&
                       !document.querySelector("header").inert && !document.querySelector("#content").inert
                     """, opener), "return")
         for shortcut in ("/", "Control+k", "Meta+k"):

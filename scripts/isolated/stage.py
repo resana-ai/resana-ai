@@ -102,7 +102,7 @@ def preview(revisions, pairs):
             common = name == ".github/scripts/check_readmes.py"
             manual = repo == "resana-core" and re.fullmatch(
                 r"scripts/(?:(?:guides|examples|manual-notes)/[a-z-]+[.]json|"
-                r"manual-art[.]js|fieldbook[.]yaml|product-guides[.]yaml|"
+                r"manual(?:-art)?[.]js|manual[.]css|fieldbook[.]yaml|product-guides[.]yaml|"
                 r"reader-openings[.]json|repository_guides[.]py)|tests/unit/test_repository_guides[.]py",
                 name,
             )
@@ -180,7 +180,7 @@ def main():
     task = os.environ["TASK"]
     pairs = os.environ.get("RELEASES", "").split()
     previews = os.environ.get("PREVIEWS", "").split()
-    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark"}:
+    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark", "public"}:
         raise ValueError("This task does not accept previews")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")
@@ -191,6 +191,23 @@ def main():
     shutil.copyfile(ROOT / "scripts/products.json", JOB / "products.json")
     if task == "journeys":
         journeys(previews)
+    elif task == "public":
+        if not 1 <= len(previews) <= 5:
+            raise ValueError("Choose one to five public web products")
+        products = []
+        for pair in previews:
+            repo, _, target = pair.partition("=")
+            if (repo in products or repo not in PRODUCTS
+                    or repo == "resana-core" or target != "main"):
+                raise ValueError("Public page checks use each Next app at its main revision")
+            products.append(repo)
+        scripts("public")
+        for name in ("guides.py", "refine.py", "theme.py", "public_pages.py"):
+            shutil.copyfile(SOURCE / name, JOB / name)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
+        print(json.dumps(revisions, indent=2))
     elif task == "career":
         for name in ("guides.py", "refine.py", "theme.py", "career.py"):
             shutil.copyfile(SOURCE / name, JOB / name)
