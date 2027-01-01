@@ -102,7 +102,9 @@ def preview(revisions, pairs, *, prompts=False):
             if prompts:
                 permitted = {
                     "kadr": {f"prompts/kadr/{p}/prompt.yaml" for p in ("job_writer", "field_reader", "job_brief")},
-                    "ahanroba": {"prompts/ahanroba/ooo_date_extractor.yaml"},
+                    "ahanroba": {"prompts/ahanroba/ooo_date_extractor.yaml", "prompts/ahanroba/reply_classifier.yaml"},
+                    "tik": {"prompts/tik/match-employer-name.json"},
+                    "sohbat": {"prompts/sohbat/kit.lint_fairness.v1.json"},
                 }
                 if item["status"] != "modified" or name not in permitted.get(repo, ()):
                     raise ValueError("The inference preview only accepts selected registered prompt files")
