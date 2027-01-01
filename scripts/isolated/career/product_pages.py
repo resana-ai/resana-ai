@@ -1,27 +1,70 @@
 """Follow Core's real links into the two locally served product web clients."""
 
 import json
-from urllib.parse import urljoin
+from contextlib import suppress
+from urllib.parse import urljoin, urlsplit
 
-from playwright.async_api import expect
+from playwright.async_api import Error, expect
 
 from actions import PRODUCT, snapshot
 from flows import NOTE, OTHER_TITLE, STUDIO
+from progress import navigation
 
 
-async def follow(page, link, destination, lang):
-    """Exercise the actual link, including any sign-in and return redirects."""
-    await expect(link).to_be_visible(timeout=20_000)
-    href = await link.get_attribute("href")
-    assert href and urljoin(page.url, href) == destination
-    if lang == "fa":
-        await link.tap()
-    else:
-        await link.press("Enter")
-    await expect(page).to_have_url(destination, timeout=25_000)
-    await expect(page.locator("html")).to_have_attribute("lang", lang)
-    await expect(page.locator("html")).to_have_attribute("dir", "rtl" if lang == "fa" else "ltr")
-    await expect(page.locator("main h1")).to_be_visible(timeout=20_000)
+async def follow(page, link, destination, lang, step, title):
+    """Follow the real link or reload a previously checked detail, then wait for the active route."""
+    target = urlsplit(destination)
+    statuses = {}
+
+    def observe(response):
+        # A Next transition may use a prefetched route and have no new response.
+        # Keep only status codes for this document or its route fetch, ignoring query strings.
+        kind = response.request.resource_type
+        if kind in {"document", "fetch"} and urlsplit(response.url)[:3] == target[:3]:
+            statuses[kind] = response.status
+
+    # Both apps use cacheComponents. After an in-app transition a hidden previous
+    # page can remain in the same main, even with the same title as the new one.
+    main = page.locator("main:visible")
+    heading = main.locator("h1:visible")
+    stage = "link"
+    page.on("response", observe)
+    try:
+        if link is None:
+            assert step in ("book-reload", "review-reload") and page.url == destination
+            await page.reload()
+        else:
+            await expect(link).to_be_visible(timeout=20_000)
+            href = await link.get_attribute("href")
+            assert href and urljoin(page.url, href) == destination
+            if lang == "fa":
+                await link.tap()
+            else:
+                await link.press("Enter")
+        stage = "url"
+        await expect(page).to_have_url(destination, timeout=25_000)
+        stage = "locale"
+        await expect(page.locator("html")).to_have_attribute("lang", lang)
+        await expect(page.locator("html")).to_have_attribute("dir", "rtl" if lang == "fa" else "ltr")
+        stage = "main"
+        await expect(main).to_have_count(1, timeout=20_000)
+        stage = "heading"
+        await expect(heading).to_have_count(1, timeout=20_000)
+        await expect(heading).to_be_visible()
+        stage = "title"
+        await expect(heading).to_have_text(title, use_inner_text=True, timeout=20_000)
+        stage = "status"
+        assert all(200 <= status < 400 for status in statuses.values())
+        stage = "ready"
+        return main
+    finally:
+        page.remove_listener("response", observe)
+        counts = {}
+        with suppress(Error):
+            counts["headings"] = await page.locator("main h1").count()
+            counts["visible_headings"] = await heading.count()
+            counts["visible_mains"] = await main.count()
+        navigation(step, lang, stage, counts, statuses)
 
 
 async def check_fit(page):
@@ -32,13 +75,12 @@ async def check_fit(page):
 async def masir(page, rows, expected, prefix, lang):
     items = [row for row in rows["library_items"] if row["title"] in expected]
     assert len(items) == len(expected) == 3 and len({row["user_id"] for row in items}) == 1
-    await follow(page, page.locator("#cp-messages .cp-library a"), prefix + "/saved?view=own", lang)
-    main = page.locator("main")
     heading = "کتاب‌ها و دوره‌های خودم" if lang == "fa" else "My own books and courses"
-    await expect(main.locator("h1")).to_have_text(heading)
+    main = await follow(page, page.locator("#cp-messages .cp-library a"), prefix + "/saved?view=own",
+                        lang, "library", heading)
     for item in items:
         assert item["progress"] == expected[item["title"]]
-        row = main.locator("li").filter(has=page.locator(f'a[href$="/saved/{item["id"]}"]'))
+        row = main.locator("li:visible").filter(has=page.locator(f'a[href$="/saved/{item["id"]}"]:visible'))
         await expect(row).to_have_count(1)
         await expect(row.get_by_role("link")).to_have_text(item["title"])
         await expect(row.get_by_role("progressbar")).to_have_attribute("aria-valuenow", str(item["progress"]))
@@ -48,12 +90,10 @@ async def masir(page, rows, expected, prefix, lang):
 
     reading, = [item for item in items if item["progress"] == 40]
     path = "/saved/" + str(reading["id"])
-    await follow(page, main.locator(f'a[href$="{path}"]'), prefix + path, lang)
-    for reload in (False, True):
-        if reload:
-            await page.reload()
-        await expect(main.locator("h1")).to_have_text(reading["title"], timeout=20_000)
-        form = main.locator('form:has(textarea[name="notes"])')
+    link = main.locator(f'a[href$="{path}"]:visible')
+    for step, action in (("book", link), ("book-reload", None)):
+        main = await follow(page, action, prefix + path, lang, step, reading["title"])
+        form = main.locator('form:has(textarea[name="notes"]:visible)')
         await expect(form.locator('input[name="item_id"]')).to_have_value(str(reading["id"]))
         progress = form.locator('select[name="progress"]')
         await expect(progress).to_be_visible()
@@ -81,9 +121,7 @@ async def jooya(page, rows, expected, prefix, lang):
     letter = package["cover_letter"]
     dest = prefix + "/applications/" + str(draft["id"])
     core_panel = page.locator('#cp-messages .cp-job-tracker[data-group="applications"]')
-    await follow(page, core_panel.locator(f'li a[href="{dest}"]'), dest, lang)
-    main = page.locator("main")
-    await expect(main.locator("h1")).to_have_text(opening["title"])
+    main = await follow(page, core_panel.locator(f'li a[href="{dest}"]'), dest, lang, "draft", opening["title"])
     waiting = "هنوز منتظر تأیید شماست" if lang == "fa" else "Still waiting for your approval"
     await expect(main.get_by_text(waiting, exact=True)).to_be_visible()
     method = "روش ارسال" if lang == "fa" else "Delivery method"
@@ -98,23 +136,21 @@ async def jooya(page, rows, expected, prefix, lang):
     await check_fit(page)
 
     path = "/opportunities/" + str(opening["id"])
-    await follow(page, main.locator(f'a[href$="{path}"]'), prefix + path, lang)
-    await expect(main.locator("h1")).to_have_text(opening["title"])
-    await expect(main).to_contain_text(STUDIO)
+    link = main.locator(f'a[href$="{path}"]:visible')
+    main = await follow(page, link, prefix + path, lang, "opening", opening["title"])
+    await expect(main).to_contain_text(STUDIO, use_inner_text=True)
     posting = json.loads(opening["raw_posting"])
-    await expect(main).to_contain_text(posting["description"])
+    await expect(main).to_contain_text(posting["description"], use_inner_text=True)
     ready = "نامه آماده است، ولی هنوز فرستاده نشده." if lang == "fa" else "The letter is ready and has not been sent."
     await expect(main.get_by_text(ready, exact=True)).to_be_visible()
     await check_fit(page)
 
     # Open the exact pending review and leave every decision untouched.
     path = "/approvals/" + str(card["id"])
-    await follow(page, main.locator(f'a[href$="{path}"]'), prefix + path, lang)
-    for reload in (False, True):
-        if reload:
-            await page.reload()
-        await expect(main.locator("h1")).to_have_text(opening["title"], timeout=20_000)
-        editor = main.locator('textarea[name="letter"]')
+    link = main.locator(f'a[href$="{path}"]:visible')
+    for step, action in (("review", link), ("review-reload", None)):
+        main = await follow(page, action, prefix + path, lang, step, opening["title"])
+        editor = main.locator('textarea[name="letter"]:visible')
         await expect(editor).to_be_visible()
         await expect(editor).to_be_editable()
         await expect(editor).to_have_value(letter)

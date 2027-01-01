@@ -38,6 +38,23 @@ def failure(reason, *, http_status=None):
     write(data)
 
 
+def navigation(step, lang, stage, counts, statuses):
+    """Distinguish a retained route, an ambiguous view and an HTTP error without page data."""
+    product = os.environ["CAREER_PRODUCT"]
+    assert product in {"masir", "jooya"} and lang in {"en", "fa"}
+    assert step in {"library", "book", "book-reload", "draft", "opening", "review", "review-reload"}
+    assert stage in {"link", "url", "locale", "status", "main", "heading", "title", "ready"}
+    assert set(counts) <= {"headings", "visible_headings", "visible_mains"}
+    assert all(type(n) is int and n >= 0 for n in counts.values())
+    assert set(statuses) <= {"document", "fetch"}
+    assert all(type(n) is int and 100 <= n <= 599 for n in statuses.values())
+    data = json.loads(REPORT.read_text())
+    data["products"][product].setdefault("navigation", []).append(
+        {"step": step, "locale": lang, "stage": stage, **counts, **statuses}
+    )
+    write(data)
+
+
 def mark(phase, *, locale=None, passed=None):
     product = os.environ["CAREER_PRODUCT"]
     assert product in PRODUCTS and phase in STAGES
