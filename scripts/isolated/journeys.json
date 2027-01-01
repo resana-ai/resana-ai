@@ -812,7 +812,8 @@
     "product": "fori",
     "kind": "api",
     "tests": [
-      "apps/api/tests/integration/test_requisitions.py"
+      "apps/api/tests/local/test_copy_branch_rules.py",
+      "apps/api/tests/local/test_branch_workspace.py"
     ],
     "source": [
       "apps/api/src/fori_api/services/requisitions.py"
@@ -892,5 +893,132 @@
       "apps/api/src/shafaf_api/services/salary.py",
       "apps/api/src/shafaf_api/api/v1/contributions.py"
     ]
+  },
+  "fori-planning": {
+    "product": "fori",
+    "kind": "web",
+    "web": "apps/manager",
+    "tests": [
+      "apps/manager/src/app/[locale]/(app)/requisitions/pay-entry.test.tsx",
+      "apps/manager/src/components/capacity-editor.test.tsx",
+      "apps/manager/src/components/ui.test.tsx",
+      "apps/manager/src/lib/form.test.ts"
+    ],
+    "source": [
+      "apps/manager/src/app/[locale]/(app)/requisitions/actions.ts",
+      "apps/manager/src/app/[locale]/(app)/requisitions/requisition-form.tsx",
+      "apps/manager/src/components/capacity-editor.tsx",
+      "apps/manager/src/lib/toman.ts",
+      "apps/manager/src/i18n/messages/en.json",
+      "apps/manager/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "shafaf-cents": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/forms/salary-wizard.test.tsx",
+      "apps/web/src/components/me/contribution-list.test.tsx",
+      "apps/web/src/components/salary-market.test.tsx",
+      "apps/web/src/lib/format.test.ts",
+      "apps/web/src/components/salary-comparison.test.tsx",
+      "apps/web/src/components/calc/calculators.test.tsx",
+      "apps/web/src/components/workbench.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/forms/salary-wizard.tsx",
+      "apps/web/src/components/me/edit-dialogs.tsx",
+      "apps/web/src/components/remote-page.tsx",
+      "apps/web/src/lib/amount.ts",
+      "apps/web/src/lib/format.ts"
+    ],
+    "prettier": true
+  },
+  "jooya-wages": {
+    "product": "jooya",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/salary-roundtrip.test.tsx",
+      "apps/web/src/components/trial.test.tsx",
+      "apps/web/src/components/recommendations.test.tsx",
+      "apps/web/src/lib/product-actions.test.ts"
+    ],
+    "source": [
+      "apps/web/src/components/criteria-fields.tsx",
+      "apps/web/src/components/hunt-steps.tsx",
+      "apps/web/src/components/rule-editor.tsx",
+      "apps/web/src/components/search-editor.tsx",
+      "apps/web/src/app/[locale]/(app)/settings/searches/page.tsx",
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/lib/format.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "masir-goals": {
+    "product": "masir",
+    "kind": "web",
+    "web": "masir-web",
+    "tests": [
+      "masir-web/src/components/goal-inputs.test.tsx",
+      "masir-web/src/components/goal-schedule.test.tsx",
+      "masir-web/src/lib/mutations.test.ts"
+    ],
+    "source": [
+      "masir-web/src/lib/mutations.ts",
+      "masir-web/src/app/[locale]/(app)/goals/[id]/page.tsx",
+      "masir-web/src/app/[locale]/(app)/week/page.tsx",
+      "masir-web/src/i18n/messages/en.json",
+      "masir-web/src/i18n/messages/fa.json"
+    ]
+  },
+  "jaryan-tracker": {
+    "product": "jaryan",
+    "kind": "api",
+    "tests": [
+      "services/jaryan-api/tests/test_application_day.py",
+      "services/jaryan-api/tests/test_pipeline.py",
+      "services/jaryan-api/tests/test_follow_ups.py"
+    ],
+    "source": [
+      "services/jaryan-api/app/services/tracker.py",
+      "services/jaryan-api/app/services/pipeline.py"
+    ]
+  },
+  "jaryan-options": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/retired-choice.test.tsx",
+      "services/jaryan-web/src/components/tracker-history.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/components/own-field.tsx",
+      "services/jaryan-web/src/i18n/messages/en.json",
+      "services/jaryan-web/src/i18n/messages/fa.json"
+    ]
+  },
+  "tavan-timing": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/org/assessments/timing.test.ts",
+      "apps/web/src/app/[locale]/(app)/org/assessments/assessment-workflows.test.tsx",
+      "apps/web/src/app/[locale]/(app)/org/assessments/assessment-detail.test.tsx",
+      "apps/web/src/app/[locale]/(app)/org/assessments/[id]/part-actions.test.ts"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/org/assessments/timing.ts",
+      "apps/web/src/app/[locale]/(app)/org/assessments/[id]/actions.ts",
+      "apps/web/src/app/[locale]/(app)/org/assessments/[id]/invite/actions.ts",
+      "apps/web/src/app/[locale]/(app)/org/assessments/new/actions.ts",
+      "apps/web/src/app/[locale]/(app)/org/assessments/new/builder-form.tsx"
+    ],
+    "prettier": true
   }
 }

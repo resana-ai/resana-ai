@@ -268,6 +268,16 @@ def exercise(product, case, directory, row, pnpm):
     if api:
         flags = [] if product == "resana-core" else ["--all-packages"]
         invoke(src, "uv", "sync", "--locked", *flags)
+        if product == "jaryan":
+            # The follow-up cases validate event payloads using jsonschema.
+            # Install type declarations only, keeping locked runtime versions.
+            declarations = directory / "type-requirements.txt"
+            declarations.write_text(
+                "types-jsonschema==4.26.0.20261006 "
+                "--hash=sha256:29301f4e65e3928540cdf5e23ad716e38bb0c0b416a48dada213edd3d70206ec\n"
+            )
+            invoke(src, "uv", "pip", "install", "--python", ".venv/bin/python",
+                   "--no-deps", "--only-binary", ":all:", "--require-hashes", "-r", declarations)
         if case.get("browser"):
             # Some suites use Playwright's bundled shell and others the system binary.
             row["step"] = "browser"
