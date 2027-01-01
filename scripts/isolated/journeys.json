@@ -685,5 +685,36 @@
       "apps/web/src/app/[locale]/(site)/org/interviews/actions.ts"
     ],
     "prettier": true
+  },
+  "separ-inputs": {
+    "product": "separ",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/lib/offer-inputs.test.ts",
+      "apps/web/src/components/terms-roundtrip.test.tsx",
+      "apps/web/src/lib/mutations.test.ts"
+    ],
+    "source": [
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/components/calculator.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "vaght-locations": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/app/event-types/event-type-form.test.tsx",
+      "apps/web/src/app/[locale]/app/event-types/location-picker.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/app/event-types/event-type-form.tsx",
+      "apps/web/src/app/[locale]/app/event-types/event-type-parts.tsx",
+      "apps/web/src/app/[locale]/app/event-types/location-picker.tsx"
+    ],
+    "prettier": true
   }
 }

@@ -1,7 +1,7 @@
 """Exercise the public Next.js site with a fresh visitor for each locale and device."""
 
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import Error as BrowserError, TimeoutError as BrowserTimeout, expect
 
@@ -150,6 +150,10 @@ def menu(page, origin, row, native, phone):
         require(bool(skip.inner_text().strip()), "unlabeled_skip")
         fits(skip, hit=True)
         row["steps"].append("skip_link")
+        # Release the focus-only overlay before testing the ordinary header.
+        page.keyboard.press("Tab")
+        expect(skip).not_to_be_focused()
+        layout(page)
     row["step"] = "header_geometry"
     controls = header.locator('a[href]:not(.sr-only[href="#main"]):visible, button:visible, summary:visible')
     counts["header_controls"] = controls.count()
@@ -291,6 +295,19 @@ def visit(context, origin, product, row, phone):
     def document(response):
         if response.request.is_navigation_request():
             counts["status_" + str(response.status)] = counts.get("status_" + str(response.status), 0) + 1
+            if response.status in (301, 302, 303, 307, 308):
+                hops = row.setdefault("redirects", [])
+                if len(hops) < 4:
+                    def kind(url):
+                        path = urlsplit(url).path
+                        if re.fullmatch(r"/(?:(?:en|fa)/)?(?:signin|login|docs)?/?", path):
+                            return path
+                        return "other"
+                    location = urljoin(response.url, response.headers.get("location", ""))
+                    hops.append({"from": kind(response.url), "to": kind(location),
+                                 "same_path": urlsplit(response.url).path == urlsplit(location).path,
+                                 "identical": location == response.url,
+                                 "query": bool(urlsplit(location).query)})
 
     page.on("response", document)
     page.on("pageerror", page_error)
