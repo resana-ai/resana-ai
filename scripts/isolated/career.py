@@ -52,6 +52,8 @@ def main():
                     and item.get("phase") == "complete"
                     and set(item.get("workspace_views", {})) == {"en-1440", "fa-1440", "en-375", "fa-375"}
                     and all(view.get("passed") is True and view.get("blocked_writes") == 0
+                            and view.get("command_focus") is True
+                            and view.get("history_return") is True
                             and view.get("menus") == view.get("markers") == view.get("text_destinations") == 4
                             and view.get("records") == {"jaryan": 1, "masir": 3, "jooya": 2}[product]
                             for view in item["workspace_views"].values())

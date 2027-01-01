@@ -164,7 +164,13 @@ async def command(page, phone):
     dismiss = page.locator(".rcp-dismiss:visible")
     await expect(field).to_be_focused()
     await field.fill("Unlisted section 8435")
-    await expect(page.locator(".rcp-empty:visible")).to_be_visible()
+    empty = page.locator(".rcp-empty:visible")
+    await expect(empty).to_be_visible()
+    if phone:
+        await empty.tap()
+    else:
+        await empty.click()
+    await expect(field).to_be_focused()
     for key, target in (("Tab", clear), ("Tab", dismiss), ("Shift+Tab", clear)):
         await page.keyboard.press(key)
         await expect(target).to_be_focused()
@@ -179,6 +185,16 @@ async def command(page, phone):
     await expect(field).to_be_hidden()
     await expect(trigger).to_be_focused()
     await fit(trigger)
+    # Browser default focus handling runs after mousedown, even on the backdrop.
+    scrim = page.locator(".rcp-scrim:visible")
+    await activate(page, trigger, phone)
+    await expect(field).to_be_focused()
+    if phone:
+        await scrim.tap(position={"x": 6, "y": 6})
+    else:
+        await scrim.click(position={"x": 6, "y": 6})
+    await expect(field).to_be_hidden()
+    await expect(trigger).to_be_focused()
 
 
 async def return_to_list(page, label, phone):
@@ -301,6 +317,10 @@ async def open_record(page, main, base, product, chosen, records, phone, view):
     target = links.and_(main.locator(f'a[href="{path}/{chosen}"]'))
     await activate(page, target, phone)
     detail = await ready(page, base + "/" + chosen, view["locale"])
+    await verify_detail(page, detail, product, chosen, records)
+
+
+async def verify_detail(page, detail, product, chosen, records):
     if product == "tajrobe":
         # Cached lists can retain the same question in a hidden link during a Next transition.
         question = detail.locator('p[dir="auto"]:visible').filter(
@@ -311,6 +331,38 @@ async def open_record(page, main, base, product, chosen, records, phone, view):
     else:
         await expect(detail.locator("h1:visible")).to_have_text(records[chosen], use_inner_text=True)
     await settle(page)
+
+
+async def history_return(page, base, product, chosen, records, phone, view):
+    """Use the real history entries, including the list restored from the command palette."""
+    trigger = page.locator(COMMAND)
+    field = page.locator(".rcp-input:visible")
+    for move, url in ((page.go_back, base + "/" + chosen), (page.go_forward, base)):
+        await expect(trigger).to_be_enabled()
+        if phone:
+            await trigger.tap()
+        else:
+            await page.keyboard.press("Control+k")
+        await expect(field).to_be_focused()
+        await expect(field).to_have_value("")
+        await field.fill("Unlisted section 8435")
+        await expect(page.locator(".rcp-empty:visible")).to_be_visible()
+        await move()
+        main = await ready(page, url, view["locale"])
+        await expect(field).to_be_hidden()
+        if url == base:
+            await check_records(main, urlsplit(base).path, records)
+            await expect(main.locator(PANEL + " .iso-scene[data-live]")).to_be_visible()
+        else:
+            await verify_detail(page, main, product, chosen, records)
+    await activate(page, trigger, phone)
+    await expect(field).to_be_focused()
+    await expect(field).to_have_value("")
+    await page.keyboard.press("Escape")
+    await expect(field).to_be_hidden()
+    await expect(trigger).to_be_focused()
+    view["history_return"] = True
+    return main
 
 
 async def pose(stage):
@@ -439,6 +491,7 @@ async def visit(page, product, web, records, unchanged, view):
     step("command")
     await command(page, phone)
     assert page.url == base
+    view["command_focus"] = True
     step("filter")
     chosen = await filter_list(page, main, path, product, records, phone, lang)
     await expect(page).to_have_url(base)
@@ -468,6 +521,7 @@ async def visit(page, product, web, records, unchanged, view):
         await return_to_list(page, label, phone)
         main = await ready(page, base, lang)
         await check_records(main, path, records)
+    main = await history_return(page, base, product, chosen, records, phone, view)
     step("markers")
     names = await markers(page, main.locator(PANEL), destinations, phone, view)
     step("captions")

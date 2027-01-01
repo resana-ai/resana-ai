@@ -236,7 +236,13 @@ async def command(page, label, phone):
     matches = page.locator('.rcp-option[data-kind="link"] .rcp-text')
     await expect(matches.filter(has_text=re.compile("^" + re.escape(label) + "$"))).to_be_visible()
     await field.fill("Unlisted section 8435")
-    await expect(page.locator(".rcp-empty")).to_be_visible()
+    empty = page.locator(".rcp-empty:visible")
+    await expect(empty).to_be_visible()
+    if phone:
+        await empty.tap()
+    else:
+        await empty.click()
+    await expect(field).to_be_focused()
     for key, item in (("Tab", clear), ("Tab", dismiss), ("Shift+Tab", clear)):
         await page.keyboard.press(key)
         await expect(item).to_be_focused()
@@ -252,6 +258,16 @@ async def command(page, label, phone):
     await expect(field).to_be_hidden()
     await expect(trigger).to_be_focused()
     await fit(trigger)
+    # Browser default focus handling runs after mousedown, even on the backdrop.
+    scrim = page.locator(".rcp-scrim:visible")
+    await use(page, trigger, phone)
+    await expect(field).to_be_focused()
+    if phone:
+        await scrim.tap(position={"x": 6, "y": 6})
+    else:
+        await scrim.click(position={"x": 6, "y": 6})
+    await expect(field).to_be_hidden()
+    await expect(trigger).to_be_focused()
 
 
 async def return_via_search(page, base, label, phone, row):
@@ -331,6 +347,11 @@ async def records_and_detail(page, main, base, paths, phone, row):
     title = (await target.locator("bdi").inner_text()).strip()
     assert title
     detail = await follow(page, target, base + chosen, phone, row)
+    await verify_detail(page, detail, title, row)
+    return title
+
+
+async def verify_detail(page, detail, title, row):
     # Wait for the detail component, not just the URL of a streaming page.
     if PRODUCT == "jaryan":
         form = detail.locator('form:has(input[name="contact_email"]:visible)')
@@ -344,6 +365,36 @@ async def records_and_detail(page, main, base, paths, phone, row):
         await expect(detail.get_by_text(cancelled, exact=True)).to_be_visible()
         await expect(detail.locator("h1:visible")).to_have_text(title)
     await layout(page)
+
+
+async def history_return(page, base, chosen, title, phone, row):
+    """Use both real history entries created by opening a record then choosing the list."""
+    trigger = page.locator(".workspace-header :is(.rcp-field,.rcp-compact):visible")
+    field = page.locator(".rcp-input:visible")
+    for move, path in ((page.go_back, chosen), (page.go_forward, ENTRY)):
+        await expect(trigger).to_be_enabled()
+        if phone:
+            await trigger.tap()
+        else:
+            await page.keyboard.press("Control+k")
+        await expect(field).to_be_focused()
+        await expect(field).to_have_value("")
+        await field.fill("Unlisted section 8435")
+        await expect(page.locator(".rcp-empty:visible")).to_be_visible()
+        await move()
+        main = await ready(page, base + path, row["locale"])
+        await expect(field).to_be_hidden()
+        if path == chosen:
+            await verify_detail(page, main, title, row)
+        else:
+            await expect(main.locator('figure[data-size="panel"]:visible .iso-scene[data-live]')).to_be_visible()
+    await use(page, trigger, phone)
+    await expect(field).to_be_focused()
+    await expect(field).to_have_value("")
+    await page.keyboard.press("Escape")
+    await expect(field).to_be_hidden()
+    await expect(trigger).to_be_focused()
+    row["history_return"] = True
 
 
 async def pose(stage):
@@ -455,10 +506,13 @@ async def exercise_view(page, web, phone, paths, row):
     save(row, "command")
     await command(page, label, phone)
     assert page.url == base + LIST
+    row["command_focus"] = True
     save(row, "records")
-    await records_and_detail(page, main, base, paths, phone, row)
+    title = await records_and_detail(page, main, base, paths, phone, row)
     save(row, "search-return")
     await return_via_search(page, base, label, phone, row)
+    save(row, "history-return")
+    await history_return(page, base, paths[1], title, phone, row)
     save(row, "diagram")
     main = await load_list(page, base + LIST, row["locale"])
     await figure(page, main, base, phone, row)

@@ -51,6 +51,8 @@ def complete(product, row):
         and all(
             view.get("step") == "complete"
             and view.get("verified") == list(STEPS)
+            and view.get("command_focus") is True
+            and view.get("history_return") is True
             and view.get("menus") == 4
             and view.get("rail", 0) >= MIN_RAIL[product]
             and view.get("records") == 2
