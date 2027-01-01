@@ -2,13 +2,14 @@
 
 import os
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Literal
 
 import pytest
 from harness import Core, Person
 from playwright.async_api import Locator, Page, expect
 from test_guide_navigation import _activate, _diagram, _focus, _journey, _reader, _visit, _zoom
 from test_workspace import _member, _owner
-from test_workspace_navigation import VIEWS
 
 from resana_core.i18n import Translator
 
@@ -21,8 +22,8 @@ OWNER = "Morgan Park"
 VIEWER = "Roya Green"
 
 
-@pytest.fixture(scope="module")
-async def desk_pair(core: Core) -> AsyncIterator[tuple[Person, Person, str]]:
+@asynccontextmanager
+async def _desk_pair(core: Core) -> AsyncIterator[tuple[Person, Person, str]]:
     owner, org = await _owner(core, OWNER)
     try:
         viewer = await _member(core, owner, org, "viewer", VIEWER)
@@ -160,16 +161,14 @@ async def _roster(page: Page, core: Core, desk: str, role: str, t: Translator, p
     await expect(page).to_have_url(core.base_url + desk)
 
 
-@pytest.mark.parametrize(("lang", "width"), VIEWS)
-@pytest.mark.parametrize("role", ["owner", "viewer"])
-async def test_work_home_and_team_desk(
-    core: Core, desk_pair: tuple[Person, Person, str], role: str, lang: str, width: int
-) -> None:
-    owner, viewer, org = desk_pair
-    desk = f"/orgs/{org}"
+async def _landing(core: Core, role: Literal["owner", "viewer"], lang: str, width: int) -> None:
     phone = width == 375
     t = Translator(lang)
-    async with _reader(core, owner if role == "owner" else viewer) as page:
+    async with (
+        _desk_pair(core) as (owner, viewer, org),
+        _reader(core, owner if role == "owner" else viewer) as page,
+    ):
+        desk = f"/orgs/{org}"
         await _visit(page, core, "/home", lang, width)
         name = await _work_to_profile(page, core, org, t, phone)
         await _enter_team(page, core, desk, name, role, t, phone)
@@ -195,3 +194,37 @@ async def test_work_home_and_team_desk(
             await expect(page.locator(".manual-intro h1")).to_be_visible()
             await expect(page.locator("article #step-1")).to_be_visible()
         await _journey(page, core, desk, lang, width)
+
+
+# Each case uses only the standard Core fixture. The aggregate receipt retains
+# the role, locale and viewport even when the runner omits pytest parameter IDs.
+async def test_owner_en_375(core: Core) -> None:
+    await _landing(core, "owner", "en", 375)
+
+
+async def test_owner_fa_375(core: Core) -> None:
+    await _landing(core, "owner", "fa", 375)
+
+
+async def test_owner_en_1440(core: Core) -> None:
+    await _landing(core, "owner", "en", 1440)
+
+
+async def test_owner_fa_1440(core: Core) -> None:
+    await _landing(core, "owner", "fa", 1440)
+
+
+async def test_viewer_en_375(core: Core) -> None:
+    await _landing(core, "viewer", "en", 375)
+
+
+async def test_viewer_fa_375(core: Core) -> None:
+    await _landing(core, "viewer", "fa", 375)
+
+
+async def test_viewer_en_1440(core: Core) -> None:
+    await _landing(core, "viewer", "en", 1440)
+
+
+async def test_viewer_fa_1440(core: Core) -> None:
+    await _landing(core, "viewer", "fa", 1440)
