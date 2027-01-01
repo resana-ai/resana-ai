@@ -1451,5 +1451,36 @@
       "apps/web/src/app/[locale]/app/links/links.tsx"
     ],
     "prettier": true
+  },
+  "jooya-questions": {
+    "product": "jooya",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/approvals/[id]/question-removal.test.tsx",
+      "apps/web/src/app/[locale]/(app)/approvals/[id]/letter-decision.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/approvals/[id]/answers.tsx",
+      "apps/web/src/app/[locale]/(app)/approvals/[id]/letter-decision.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "jaryan-mail": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/tracker-follow-up.test.tsx",
+      "services/jaryan-web/src/components/follow-up.test.tsx",
+      "services/jaryan-web/src/components/tracker-resave.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/app/[locale]/(app)/tracker/[id]/page.tsx",
+      "services/jaryan-web/src/components/follow-up.tsx",
+      "services/jaryan-web/src/i18n/messages/en.json",
+      "services/jaryan-web/src/i18n/messages/fa.json"
+    ]
   }
 }
