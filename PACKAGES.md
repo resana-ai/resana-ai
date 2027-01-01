@@ -16,14 +16,14 @@ Choose the product you want to run. Each row links to the release, its signed fi
 | <img src="assets/marks/resana-core.png" width="24" alt="" align="absmiddle"> [Resana Core](#resana-core) | [v2.0.5](https://github.com/resana-ai/resana-core/releases/tag/v2.0.5) | [1 image](https://github.com/resana-ai/resana-core/releases/download/v2.0.5/images.json) | [Helm archive](https://github.com/resana-ai/resana-core/releases/download/v2.0.5/resana-core-2.0.5.tgz) | [`bc3695cb7`](https://github.com/resana-ai/resana-core/commit/bc3695cb71db6b488aef8fee71747742b4d6c55b) |
 | <img src="assets/marks/fori.png" width="24" alt="" align="absmiddle"> [Fori](#fori) | [v0.1.6](https://github.com/resana-ai/fori/releases/tag/v0.1.6) | [5 images](https://github.com/resana-ai/fori/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/fori/releases/download/v0.1.6/fori-0.1.6.tgz) | [`03e7ea886`](https://github.com/resana-ai/fori/commit/03e7ea886b68875dfb73a82dfd7fd0d808c45d89) |
 | <img src="assets/marks/moaref.png" width="24" alt="" align="absmiddle"> [Moaref](#moaref) | [v0.1.3](https://github.com/resana-ai/moaref/releases/tag/v0.1.3) | [3 images](https://github.com/resana-ai/moaref/releases/download/v0.1.3/images.json) | [Helm archive](https://github.com/resana-ai/moaref/releases/download/v0.1.3/moaref-0.1.3.tgz) | [`70586eabc`](https://github.com/resana-ai/moaref/commit/70586eabce9fbc8c029bfd1da6f4ed6480a0b18c) |
-| <img src="assets/marks/tik.png" width="24" alt="" align="absmiddle"> [Tik](#tik) | [v0.1.6](https://github.com/resana-ai/tik/releases/tag/v0.1.6) | [4 images](https://github.com/resana-ai/tik/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/tik/releases/download/v0.1.6/tik-0.1.6.tgz) | [`2bd66ae8e`](https://github.com/resana-ai/tik/commit/2bd66ae8e6516e0afdd0c7f52f0e6b9a80d501e7) |
+| <img src="assets/marks/tik.png" width="24" alt="" align="absmiddle"> [Tik](#tik) | [v0.1.7](https://github.com/resana-ai/tik/releases/tag/v0.1.7) | [4 images](https://github.com/resana-ai/tik/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/tik/releases/download/v0.1.7/tik-0.1.7.tgz) | [`49e21153f`](https://github.com/resana-ai/tik/commit/49e21153f63069cf9b4f055330ef89db4da396f2) |
 | <img src="assets/marks/sohbat.png" width="24" alt="" align="absmiddle"> [Sohbat](#sohbat) | [v0.1.7](https://github.com/resana-ai/sohbat/releases/tag/v0.1.7) | [5 images](https://github.com/resana-ai/sohbat/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/sohbat/releases/download/v0.1.7/sohbat-0.1.7.tgz) | [`fc712825d`](https://github.com/resana-ai/sohbat/commit/fc712825d20b6db526f86f4cd6bad944c2175eb7) |
 | <img src="assets/marks/vaght.png" width="24" alt="" align="absmiddle"> [Vaght](#vaght) | [v0.1.7](https://github.com/resana-ai/vaght/releases/tag/v0.1.7) | [3 images](https://github.com/resana-ai/vaght/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/vaght/releases/download/v0.1.7/vaght-0.1.7.tgz) | [`9edafd79b`](https://github.com/resana-ai/vaght/commit/9edafd79b919a1fbd7b0b5862c5b0d253a19fc68) |
 | <img src="assets/marks/jaryan.png" width="24" alt="" align="absmiddle"> [Jaryan](#jaryan) | [v0.1.6](https://github.com/resana-ai/jaryan/releases/tag/v0.1.6) | [6 images](https://github.com/resana-ai/jaryan/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/jaryan/releases/download/v0.1.6/jaryan-0.1.6.tgz) | [`f034cb337`](https://github.com/resana-ai/jaryan/commit/f034cb337f5d2854c9de432b1876117c6936443f) |
 | <img src="assets/marks/jooya.png" width="24" alt="" align="absmiddle"> [Jooya](#jooya) | [v1.0.5](https://github.com/resana-ai/jooya/releases/tag/v1.0.5) | [6 images](https://github.com/resana-ai/jooya/releases/download/v1.0.5/images.json) | [Helm archive](https://github.com/resana-ai/jooya/releases/download/v1.0.5/jooya-1.0.5.tgz) | [`ea40f5afd`](https://github.com/resana-ai/jooya/commit/ea40f5afd707cafc25ebf92b8eaa9a259bcc088a) |
-| <img src="assets/marks/vitrin.png" width="24" alt="" align="absmiddle"> [Vitrin](#vitrin) | [v0.1.6](https://github.com/resana-ai/vitrin/releases/tag/v0.1.6) | [2 images](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/vitrin-0.1.6.tgz) | [`1b0f43ced`](https://github.com/resana-ai/vitrin/commit/1b0f43cedb15022902eff17a1bb2d3e2482bdc54) |
+| <img src="assets/marks/vitrin.png" width="24" alt="" align="absmiddle"> [Vitrin](#vitrin) | [v0.1.7](https://github.com/resana-ai/vitrin/releases/tag/v0.1.7) | [2 images](https://github.com/resana-ai/vitrin/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/vitrin/releases/download/v0.1.7/vitrin-0.1.7.tgz) | [`fc3a54b00`](https://github.com/resana-ai/vitrin/commit/fc3a54b007b95242d91f393a619c80831409e158) |
 | <img src="assets/marks/masir.png" width="24" alt="" align="absmiddle"> [Masir](#masir) | [v0.1.5](https://github.com/resana-ai/masir/releases/tag/v0.1.5) | [2 images](https://github.com/resana-ai/masir/releases/download/v0.1.5/images.json) | [Helm archive](https://github.com/resana-ai/masir/releases/download/v0.1.5/masir-0.1.5.tgz) | [`04796f733`](https://github.com/resana-ai/masir/commit/04796f733d8052385aafd323334f8bd5b2a98279) |
-| <img src="assets/marks/separ.png" width="24" alt="" align="absmiddle"> [Separ](#separ) | [v0.1.6](https://github.com/resana-ai/separ/releases/tag/v0.1.6) | [2 images](https://github.com/resana-ai/separ/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/separ/releases/download/v0.1.6/separ-0.1.6.tgz) | [`485abfa17`](https://github.com/resana-ai/separ/commit/485abfa170a9f4c4f8c5223462cf9ad228d5a74f) |
+| <img src="assets/marks/separ.png" width="24" alt="" align="absmiddle"> [Separ](#separ) | [v0.1.7](https://github.com/resana-ai/separ/releases/tag/v0.1.7) | [2 images](https://github.com/resana-ai/separ/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/separ/releases/download/v0.1.7/separ-0.1.7.tgz) | [`04fa91aaf`](https://github.com/resana-ai/separ/commit/04fa91aafa414923bdb548fe8cd24dce6e0e1a7c) |
 | <img src="assets/marks/tajrobe.png" width="24" alt="" align="absmiddle"> [Tajrobe](#tajrobe) | [v1.0.6](https://github.com/resana-ai/tajrobe/releases/tag/v1.0.6) | [2 images](https://github.com/resana-ai/tajrobe/releases/download/v1.0.6/images.json) | [Helm archive](https://github.com/resana-ai/tajrobe/releases/download/v1.0.6/tajrobe-1.0.6.tgz) | [`96356074c`](https://github.com/resana-ai/tajrobe/commit/96356074c07e8718095fd002d0b3fa561b11fd22) |
 
 ## Verify before deployment
@@ -89,15 +89,15 @@ Hire · [Release v0.1.3](https://github.com/resana-ai/moaref/releases/tag/v0.1.3
 
 ### Tik
 
-Shared · [Release v0.1.6](https://github.com/resana-ai/tik/releases/tag/v0.1.6) · [Images](https://github.com/resana-ai/tik/releases/download/v0.1.6/images.json) · [Chart pin](https://github.com/resana-ai/tik/releases/download/v0.1.6/chart-oci.txt) · [Checksums](https://github.com/resana-ai/tik/releases/download/v0.1.6/checksums.sha256) · [Signature](https://github.com/resana-ai/tik/releases/download/v0.1.6/checksums.sigstore.json)
+Shared · [Release v0.1.7](https://github.com/resana-ai/tik/releases/tag/v0.1.7) · [Images](https://github.com/resana-ai/tik/releases/download/v0.1.7/images.json) · [Chart pin](https://github.com/resana-ai/tik/releases/download/v0.1.7/chart-oci.txt) · [Checksums](https://github.com/resana-ai/tik/releases/download/v0.1.7/checksums.sha256) · [Signature](https://github.com/resana-ai/tik/releases/download/v0.1.7/checksums.sigstore.json)
 
 | Component | GHCR repository | Digest prefix |
 | --- | --- | --- |
-| api | `ghcr.io/resana-ai/tik/api` | `828a1570f5c6e151` |
-| checks | `ghcr.io/resana-ai/tik/checks` | `3d86e29aa9f15b2b` |
-| web | `ghcr.io/resana-ai/tik/web` | `c1f711645cf5c832` |
-| portal | `ghcr.io/resana-ai/tik/portal` | `2f8b24369ce988e4` |
-| Helm chart | `ghcr.io/resana-ai/charts/tik` | `220afd58c763d885` |
+| api | `ghcr.io/resana-ai/tik/api` | `65224f690260b023` |
+| checks | `ghcr.io/resana-ai/tik/checks` | `6b9b6df01176255b` |
+| web | `ghcr.io/resana-ai/tik/web` | `0c3429a9847731a4` |
+| portal | `ghcr.io/resana-ai/tik/portal` | `8f640f52b1da9188` |
+| Helm chart | `ghcr.io/resana-ai/charts/tik` | `c154851d7f233810` |
 
 ### Sohbat
 
@@ -153,13 +153,13 @@ Talent · [Release v1.0.5](https://github.com/resana-ai/jooya/releases/tag/v1.0.
 
 ### Vitrin
 
-Talent · [Release v0.1.6](https://github.com/resana-ai/vitrin/releases/tag/v0.1.6) · [Images](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/images.json) · [Chart pin](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/chart-oci.txt) · [Checksums](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/checksums.sha256) · [Signature](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/checksums.sigstore.json)
+Talent · [Release v0.1.7](https://github.com/resana-ai/vitrin/releases/tag/v0.1.7) · [Images](https://github.com/resana-ai/vitrin/releases/download/v0.1.7/images.json) · [Chart pin](https://github.com/resana-ai/vitrin/releases/download/v0.1.7/chart-oci.txt) · [Checksums](https://github.com/resana-ai/vitrin/releases/download/v0.1.7/checksums.sha256) · [Signature](https://github.com/resana-ai/vitrin/releases/download/v0.1.7/checksums.sigstore.json)
 
 | Component | GHCR repository | Digest prefix |
 | --- | --- | --- |
-| api | `ghcr.io/resana-ai/vitrin/api` | `19e300cb53dc0c29` |
-| web | `ghcr.io/resana-ai/vitrin/web` | `376945f7b4c75c66` |
-| Helm chart | `ghcr.io/resana-ai/charts/vitrin` | `bc99fcd77c493c1b` |
+| api | `ghcr.io/resana-ai/vitrin/api` | `da168d0f8d165dc1` |
+| web | `ghcr.io/resana-ai/vitrin/web` | `4131b87af24fc4f8` |
+| Helm chart | `ghcr.io/resana-ai/charts/vitrin` | `e7e329f472210417` |
 
 ### Masir
 
@@ -173,13 +173,13 @@ Talent · [Release v0.1.5](https://github.com/resana-ai/masir/releases/tag/v0.1.
 
 ### Separ
 
-Talent · [Release v0.1.6](https://github.com/resana-ai/separ/releases/tag/v0.1.6) · [Images](https://github.com/resana-ai/separ/releases/download/v0.1.6/images.json) · [Chart pin](https://github.com/resana-ai/separ/releases/download/v0.1.6/chart-oci.txt) · [Checksums](https://github.com/resana-ai/separ/releases/download/v0.1.6/checksums.sha256) · [Signature](https://github.com/resana-ai/separ/releases/download/v0.1.6/checksums.sigstore.json)
+Talent · [Release v0.1.7](https://github.com/resana-ai/separ/releases/tag/v0.1.7) · [Images](https://github.com/resana-ai/separ/releases/download/v0.1.7/images.json) · [Chart pin](https://github.com/resana-ai/separ/releases/download/v0.1.7/chart-oci.txt) · [Checksums](https://github.com/resana-ai/separ/releases/download/v0.1.7/checksums.sha256) · [Signature](https://github.com/resana-ai/separ/releases/download/v0.1.7/checksums.sigstore.json)
 
 | Component | GHCR repository | Digest prefix |
 | --- | --- | --- |
-| api | `ghcr.io/resana-ai/separ/api` | `da5fccbe565dbbd9` |
-| web | `ghcr.io/resana-ai/separ/web` | `99fccf73a025e3f7` |
-| Helm chart | `ghcr.io/resana-ai/charts/separ` | `d39f4f0f9386854e` |
+| api | `ghcr.io/resana-ai/separ/api` | `708acb08b909bafb` |
+| web | `ghcr.io/resana-ai/separ/web` | `72075d81184d4b13` |
+| Helm chart | `ghcr.io/resana-ai/charts/separ` | `7ffe50b645c9622a` |
 
 ### Tajrobe
 
