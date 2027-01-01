@@ -2,6 +2,8 @@
 # No secrets, shared services, source mounts or active accounts are used by these tests.
 set -euo pipefail
 umask 077
+suite=${1:-journeys}
+[[ "$suite" == journeys || "$suite" == registry ]]
 cd /work
 [[ -s .resana-opensandbox && ! -e /var/run/docker.sock && $(id -u) == 0 ]]
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC
@@ -14,7 +16,7 @@ export NODE_OPTIONS=--max-old-space-size=2400 GOMAXPROCS=2 RAYON_NUM_THREADS=2
     libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libcairo2
 )
 # Core test fixtures can use isolated loopback services instead of Docker.
-if grep -q '"resana-core"' job/journeys.json; then
+if [[ "$suite" == registry ]] || grep -q '"resana-core"' job/journeys.json; then
   (
     umask 022
     apt-get -qq install -y --no-install-recommends valkey-server
@@ -26,7 +28,7 @@ if grep -q '"resana-core"' job/journeys.json; then
   tar -xzf "$mailpit" --no-same-owner -C /work mailpit
   rm -f "$mailpit"
 fi
-if grep -Eq '"core-dates"|"browser": true' job/journeys.json; then
+if [[ "$suite" == journeys ]] && grep -Eq '"core-dates"|"browser": true' job/journeys.json; then
   (
     umask 022
     apt-get -qq install -y --no-install-recommends chromium fonts-noto-core
@@ -36,4 +38,4 @@ fi
 work=$(mktemp -d /work/journeys.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 export HOME="$work"
-timeout -k 15s 43m python -B -u job/journeys.py
+timeout -k 15s 43m python -B -u "job/$suite.py"

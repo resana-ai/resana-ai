@@ -208,6 +208,17 @@ def main():
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
+    elif task == "registry":
+        for name in ("guides", "theme", "refine", "journeys", "registry", "registry_exports",
+                     "registry_fixtures", "registry_test"):
+            shutil.copyfile(SOURCE / (name + ".py"), JOB / (name + ".py"))
+        shutil.copyfile(SOURCE / "journeys.sh", JOB / "journeys.sh")
+        products = ("resana-core", "ahanroba", "fori", "kadr", "moaref", "niroo",
+                    "pazir", "shafaf", "sohbat", "tavan", "tik")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
+        print(json.dumps(revisions, indent=2))
     elif task == "career":
         for name in ("guides.py", "refine.py", "theme.py", "career.py"):
             shutil.copyfile(SOURCE / name, JOB / name)
