@@ -165,7 +165,7 @@ def journeys(pairs):
 def workflow_revisions(task, pairs, revisions):
     """Only replay reviewed files in an isolated copy, never on the Actions host."""
     assignments = {
-        "hire-nav": {"niroo-weight", "niroo-owner", "niroo-weight+niroo-owner",
+        "hire-nav": {"niroo-styles", "niroo-weight", "niroo-owner", "niroo-weight+niroo-owner",
                      "niroo-weight+niroo-owner+niroo-projection", "core-niroo-phone"},
         "shared-nav": {"vaght-preview"},
         "applicant-nav": {"kadr-routing"},

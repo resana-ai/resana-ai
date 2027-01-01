@@ -424,9 +424,11 @@ def exercise(product, case, directory, row, pnpm):
         )
     row["step"] = "quality"
     row["checks"] = quality(src, case)
-    if case.get("checkEngine"):
+    if case.get("checkEngine") or case.get("styleVendor"):
+        if product != "niroo":
+            raise ValueError("Unexpected UI distribution")
         row["step"] = "consumers"
-        full = web_suite(src, {**case, "tests": []}, directory / "all-widgets")
+        full = web_suite(src, {**case, "web": "packages/ui", "tests": []}, directory / "all-widgets")
         consumers = ["apps/web/tests/unit/" + name + ".test.tsx"
                      for name in ("landing-scene", "landing-startup", "guide-art")]
         app = web_suite(src, {"tests": consumers}, directory / "web-consumers")

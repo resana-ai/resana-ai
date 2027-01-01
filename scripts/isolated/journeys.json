@@ -2035,5 +2035,31 @@
       "src/resana_core/agents/receipts.py",
       "src/resana_core/agents/runtime.py"
     ]
+  },
+  "niroo-styles": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/tests/unit/route-styles.test.ts",
+      "apps/web/tests/unit/landing-scene.test.tsx",
+      "apps/web/tests/unit/landing-startup.test.tsx"
+    ],
+    "source": [
+      "packages/ui/package.json",
+      "packages/ui/src/styles.css",
+      "packages/ui/src/assistant.css",
+      "apps/web/src/styles/globals.css",
+      "apps/web/src/styles/tokens.css",
+      "apps/web/src/styles/views.css",
+      "apps/web/src/app/[locale]/layout.tsx",
+      "apps/web/src/app/[locale]/(app)/layout.tsx",
+      "apps/web/src/app/[locale]/docs/page.tsx",
+      "apps/web/src/app/[locale]/login/layout.tsx",
+      "apps/web/src/app/[locale]/start/layout.tsx",
+      "apps/web/src/components/public-frame.tsx"
+    ],
+    "prettier": true,
+    "styleVendor": true
   }
 }
