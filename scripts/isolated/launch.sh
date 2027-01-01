@@ -64,6 +64,9 @@ osb command run -t 50m -o raw "$sandbox" --argv -- bash -eu -c '
     for report in output/runtime.json output/"$1".json; do
       if [[ -f "$report" && ! -L "$report" ]]; then cp "$report" /tmp/failed/; fi
     done
+    if [[ "$1" == theme && -f output/theme.json && -f output/theme.tar.gz && ! -L output/theme.tar.gz ]]; then
+      cp output/theme.tar.gz /tmp/failed/
+    fi
     tar -C /tmp/failed -cf /tmp/result.tar .
   fi
   cd /tmp

@@ -145,6 +145,7 @@ def main():
     elif task in {"guides", "screens", "theme"}:
         if task == "theme":
             scripts("theme")
+            shutil.copyfile(SOURCE / "refine.py", JOB / "refine.py")
             shutil.copyfile(SOURCE / "guides.py", JOB / "guides.py")
         else:
             scripts("guides")

@@ -1,4 +1,4 @@
-"""Exercise public @resana/ui packages and produce reviewed-scope Talent candidates."""
+"""Exercise public @resana/ui packages and reproduce review and menu focus bugs."""
 
 import base64
 import hashlib
@@ -13,6 +13,7 @@ from pathlib import Path
 from time import monotonic
 
 import guides
+import refine
 
 JOB = Path("/work/job")
 OUT = Path("/work/output")
@@ -20,6 +21,13 @@ WORK = Path.home()
 THEME = Path("src/theme.tsx")
 FOCUS = Path("src/__tests__/theme-focus.test.tsx")
 VENDOR = Path("VENDOR.json")
+ART = Path("src/__tests__/illustrations.test.ts")
+ART_REFERENCE = "fba74525a3dfc3f3c00862b9057edccc15e46ff1"
+RENDERER = {
+    "src/iso/devices.ts": "8d9c90d963168b2f1b6b87a21dc26ac565f43c69",
+    "src/iso/engine.ts": "1a4bb76d4c328a21334a09832f94d20f2b48b93f",
+    "src/topics.ts": "582e68fbc0421ace39de4fb1d8abfade03db8863",
+}
 UI = Path("packages/ui")
 EXCLUDED = {"kadr", "niroo", "ahanroba"}
 PUBLISHED = {"pazir", "fori", "moaref", "shafaf", "sohbat", "tik", "tavan", "vaght"}
@@ -32,7 +40,7 @@ LEGACY_TREES = {
 }
 COMMON_TREE = "1641f9a0c47194dd08f97c186b0e3fa8edd95aba1ed4a6129fcc51943280d8a1"
 NODE = "24.14.0"
-PNPM = {"10.28.0": "pnpm.cjs", "12.14.0": "pnpm.mjs"}
+PNPM = {"12.10.1": "pnpm.mjs", "10.28.0": "pnpm.cjs", "12.14.0": "pnpm.mjs"}
 DISCLOSURE = "keeps focus on the disclosure opened while the theme menu is closing"
 KEYBOARD = "returns focus to the trigger on Escape and on keyboard selection"
 
@@ -246,10 +254,28 @@ def candidate(ui, handler, test):
 
 def check(repo, checkout, row, managers, ref):
     ui = checkout / UI
+    pkg = json.loads((checkout / "package.json").read_bytes())
+    version = pkg.get("packageManager", "pnpm@12.14.0").removeprefix("pnpm@")
+    pnpm = managers[version]
+    row.update(pnpm=version)
     if repo in EXCLUDED:
         require(not any((ui / p).exists() for p in (THEME, FOCUS)), "Reassess theme scope")
-        row.update(status="not_applicable", reason="No vendored theme.tsx or theme-focus test")
-        return
+        row.update(theme="not_applicable")
+        selector = "web..." if repo == "ahanroba" else "@resana/ui"
+        previous = vendor(ui) if (ui / VENDOR).exists() else None
+        run(ui, "node", pnpm, "--filter", selector, "install", "--frozen-lockfile",
+            "--ignore-scripts", "--prefer-offline")
+        files = refine.check(repo, checkout, row, run, blob)
+        if previous:
+            updated = vendor(ui, update=bool(files))
+            require({**previous, "sha256": updated["sha256"]} == updated, "Unexpected vendor change")
+            row.update(vendor_before=previous["sha256"], vendor_after=updated["sha256"])
+            if files:
+                files.append(UI / VENDOR)
+        run(ui, "node", pnpm, "run", "typecheck")
+        row.update(mode="candidate" if files else "published", status="passed",
+                   quality=["review-focus", "package-typecheck"])
+        return files
 
     previous = vendor(ui)
     row["vendor_before"] = previous["sha256"]
@@ -265,10 +291,10 @@ def check(repo, checkout, row, managers, ref):
         require(blob(ui, FOCUS) == REFERENCE, "Recheck the reference test")
         ref.update(handler=handoff((ui / THEME).read_text()), test=(ui / FOCUS).read_text())
 
-    pkg = json.loads((checkout / "package.json").read_bytes())
-    version = pkg.get("packageManager", "pnpm@12.14.0").removeprefix("pnpm@")
-    pnpm = managers[version]
-    row.update(mode="candidate" if patch else "published", pnpm=version)
+    if repo == "jooya":
+        require(blob(ui, ART) == ART_REFERENCE, "Check reference illustrations")
+        ref["art"] = (ui / ART).read_bytes()
+
     run(
         ui, "node", pnpm, "--filter", "@resana/ui", "install",
         "--frozen-lockfile", "--ignore-scripts", "--prefer-offline",
@@ -281,6 +307,19 @@ def check(repo, checkout, row, managers, ref):
         (ui / FOCUS).write_text(ref["test"])
         row["original_focus"] = vitest(ui, "red")
         candidate(ui, ref["handler"], ref["test"])
+    files = refine.check(repo, checkout, row, run, blob)
+    if patch:
+        files.extend([UI / THEME, UI / FOCUS])
+    extra = 0
+    if repo in TALENT and not (ui / ART).exists():
+        require(patch and all(blob(ui, p) == h for p, h in RENDERER.items()), "Recheck renderer")
+        (ui / ART).write_bytes(ref["art"])
+        require(blob(ui, ART) == ART_REFERENCE, "Wrong illustration tests")
+        files.append(UI / ART)
+        extra = row["illustration_cases_added"] = 32
+    row.update(mode="candidate" if files else "published", theme="candidate" if patch else "published")
+    if files:
+        files.append(UI / VENDOR)
         updated = vendor(ui, update=True)
         require(
             previous != updated and {**previous, "sha256": updated["sha256"]} == updated,
@@ -295,7 +334,7 @@ def check(repo, checkout, row, managers, ref):
     require(row["focus"]["ok"], "Focus suite failed")
     if patch:
         require(row["focus"]["passed"] == 9, "Missing preference tests")
-    run(ui, "node_modules/.bin/eslint", THEME, FOCUS)
+    run(ui, "node_modules/.bin/eslint", THEME, FOCUS, *([ART] if extra else []))
     run(ui, "node_modules/.bin/prettier", "--check", *([THEME, FOCUS] if patch else [FOCUS]))
     run(ui, "node", pnpm, "run", "typecheck")
     row["quality"] = ["scoped-eslint", "prettier", "package-typecheck"]
@@ -303,11 +342,12 @@ def check(repo, checkout, row, managers, ref):
     require(row["full"]["ok"], "Full UI tests or coverage failed")
     if patch:
         require(
-            row["full"]["passed"] == row["baseline"]["total"] + row["focus"]["passed"],
+            row["full"]["passed"] == row["baseline"]["total"] + row["focus"]["passed"] + extra,
             "Full suite count changed beyond the new tests",
         )
     require(vendor(ui) == updated, "Checks changed the vendor tree")
     row.update(status="passed", vendor_after=updated["sha256"])
+    return files
 
 
 def main():
@@ -328,17 +368,18 @@ def main():
     ref = {}
     archive = OUT / "theme.tar.gz"
     with tarfile.open(archive, "w:gz") as bundle:
-        for repo in ["pazir", *sorted(EXCLUDED), *sorted(TALENT), *sorted(PUBLISHED - {"pazir"})]:
+        for repo in ["pazir", "jooya", *sorted(TALENT - {"jooya"}), *sorted(PUBLISHED - {"pazir"}), *sorted(EXCLUDED)]:
             start = monotonic()
             row = rows[repo] = {"revision": pins[repo]}
             try:
                 with tempfile.TemporaryDirectory(dir=WORK) as tmp:
                     checkout = Path(tmp) / repo
                     guides.fetch(repo, pins[repo], checkout)
-                    check(repo, checkout, row, managers, ref)
+                    files = check(repo, checkout, row, managers, ref)
+                    row["files"] = [str(f) for f in files]
                     if row.get("mode") == "candidate":
-                        for path in (THEME, FOCUS, VENDOR):
-                            file = checkout / UI / path
+                        for path in files:
+                            file = checkout / path
                             require(file.is_file() and not file.is_symlink(), "Invalid output")
                             bundle.add(file, arcname=file.relative_to(tmp), recursive=False)
             except (ValueError, KeyError, OSError, subprocess.SubprocessError) as exc:
