@@ -133,10 +133,14 @@ def main():
         revisions = {"kadr": pin("kadr")}
         (JOB / "revisions.json").write_text(json.dumps(revisions))
         print(json.dumps(revisions))
-    elif task in {"guides", "screens"}:
-        scripts("guides")
-        if task == "screens":
-            scripts("screens")
+    elif task in {"guides", "screens", "theme"}:
+        if task == "theme":
+            scripts("theme")
+            shutil.copyfile(SOURCE / "guides.py", JOB / "guides.py")
+        else:
+            scripts("guides")
+            if task == "screens":
+                scripts("screens")
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(PRODUCTS, pool.map(pin, PRODUCTS), strict=True))
         preview(revisions, previews)
