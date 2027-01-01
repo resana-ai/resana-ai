@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import pytest
 import absence_cases
+import guided_cases
 import yaml
 from harness import ROOT, Core, new_org, sign_up
 from jsonschema.validators import validator_for
@@ -37,7 +38,7 @@ AD = "prompts/fori/ad_polish"
 HANDBOOK = "prompts/pazira/handbook_answer"
 SUGGEST = "prompts/tavan/suggest-components"
 DEFAULT = (FIELD, WRITER)
-SUPPORTED = {*DEFAULT, BRIEF, ABSENCE, AD, HANDBOOK, SUGGEST}
+SUPPORTED = {*DEFAULT, BRIEF, ABSENCE, AD, HANDBOOK, SUGGEST, *guided_cases.LIMITS}
 Json = dict[str, Any]
 
 
@@ -96,6 +97,8 @@ def save(report: Json, phase: str) -> None:
 
 
 def sample(prompt: str, locale: str) -> Json:
+    if prompt in guided_cases.LIMITS:
+        return guided_cases.sample(prompt, locale)
     # English replays the published registry fixture. Persian is a second, localized
     # document, including a misleading quantity and a distinct evidence line number.
     original = TRIALS[prompt.removeprefix("prompts/")]
@@ -178,6 +181,8 @@ def writer_check(out: Json, payload: Json, locale: str) -> str:
 
 def indicators(prompt: str, locale: str, payload: Json, out: Json) -> Json:
     """Export only structural checks. No application text, provider message or model output."""
+    if prompt in guided_cases.LIMITS:
+        return guided_cases.checks(prompt, locale, payload, out)
     if prompt == FIELD:
         items = out.get("fields", [])
         field = items[0] if len(items) == 1 else {}
@@ -208,6 +213,8 @@ def indicators(prompt: str, locale: str, payload: Json, out: Json) -> Json:
 
 def quality(prompt: str, locale: str, payload: Json, out: Json) -> str:
     en = locale == "en"
+    if prompt in guided_cases.LIMITS:
+        return "ok" if all(guided_cases.checks(prompt, locale, payload, out).values()) else "evidence"
     if prompt == WRITER:
         return writer_check(out, payload, locale)
     if prompt == FIELD:
@@ -275,6 +282,11 @@ def preflight(core: Core, ids: list[str]) -> dict[str, Json]:
     assert model.json_schema and not model.external and not model.api_key_env
     assert model.prompt_price == model.completion_price == 0
     assert router.catalog.get(MODEL) is None
+    if os.environ.get("RESANA_GUIDED_CASES") == "1":
+        assert model.tools and ids == list(guided_cases.LIMITS)
+        guided_cases.review(inventory)
+    else:
+        assert set(ids).isdisjoint(guided_cases.LIMITS)
     check_review_rules(ids)
     for prompt in ids:
         spec = inventory[prompt]
@@ -400,10 +412,14 @@ async def test_registered_prompts_on_local_cpu(core: Core) -> None:
     ids = selected()
     extra = absence_cases.EXTRA if os.environ.get("RESANA_ABSENCE_CASES") == "1" else ()
     assert not extra or ids == [ABSENCE]
+    guided = os.environ.get("RESANA_GUIDED_CASES") == "1"
     report: Json = {
         "passed": False, "requested": 2 * len(ids) + len(extra), "verified": 0, "cases": [],
         "input_tokens": 0, "output_tokens": 0, "deadline_seconds": DEADLINE,
     }
+    if guided:
+        report.update(registered_requests=report["requested"], guided_requests=2, playbooks=[])
+        report["requested"] += report["guided_requests"]
     save(report, "preflight")
     inventory = preflight(core, ids)
     if extra:
@@ -454,6 +470,19 @@ async def test_registered_prompts_on_local_cpu(core: Core) -> None:
                 for key in ("input_tokens", "output_tokens"):
                     report[key] += row.get(key, 0)
                 save(report, "inference")
+    if guided:
+        for locale in ("en", "fa"):
+            row = {"playbook": "pipeline_snapshot", "mode": "actions", "locale": locale,
+                   "step": "setup", "passed": False}
+            report["playbooks"].append(row)
+            save(report, "guided")
+            try:
+                await guided_cases.pipeline(core, locale, seen, row, MODEL, PROVIDER, ENDPOINT)
+            finally:
+                report["verified"] += int(row["passed"])
+                for key in ("input_tokens", "output_tokens"):
+                    report[key] += row.get(key, 0)
+                save(report, "guided")
     report["passed"] = len(seen) == report["verified"] == report["requested"]
     save(report, "complete" if report["passed"] else "incomplete")
     assert report["passed"]

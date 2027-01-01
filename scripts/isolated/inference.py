@@ -34,6 +34,8 @@ CASES = {
     "absence": ["ahanroba/ooo_date_extractor"],
     "hire": ["kadr/job_brief", "ahanroba/ooo_date_extractor", "fori/ad_polish"],
     "shared": ["pazira/handbook_answer", "tavan/suggest-components"],
+    "guided": ["ahanroba/reply_classifier", "tik/match-employer-name",
+               "shafaf/extract-ad-salary", "sohbat/kit.lint_fairness.v1"],
 }
 
 
@@ -117,7 +119,7 @@ def main():
     pins = inputs()
     suite = (guides.JOB / "inference-suite").read_text().strip()
     names = ["prompts/" + p for p in CASES[suite]]
-    expected = 2 * len(names) + (6 if suite == "absence" else 0)
+    expected = 2 * len(names) + {"absence": 6, "guided": 2}.get(suite, 0)
     started = monotonic()
     result = dict(passed=False, revisions=pins, suite=suite, artifacts={}, scope="Local CPU model in OpenSandbox only")
     def save(phase):
@@ -132,6 +134,7 @@ def main():
         target = "tests/integration/test_core_inference.py"
         shutil.copyfile(guides.JOB / "core_inference.py", CORE / target)
         shutil.copyfile(guides.JOB / "absence_cases.py", CORE / "tests/integration/absence_cases.py")
+        shutil.copyfile(guides.JOB / "guided_cases.py", CORE / "tests/integration/guided_cases.py")
         shutil.copyfile(guides.JOB / "registry_fixtures.py", CORE / "tests/integration/registry_fixtures.py")
         xml = ROOT / "trial.xml"
         with server(result, save), database("resana-core") as urls:
@@ -141,6 +144,8 @@ def main():
             )}
             if suite == "absence":
                 env["RESANA_ABSENCE_CASES"] = "1"
+            if suite == "guided":
+                env["RESANA_GUIDED_CASES"] = "1"
             test = subprocess.run([
                 ".venv/bin/python", "-m", "pytest", "--tb=short", "--show-capture=no", "--assert=plain",
                 "-q", "--junitxml", xml, target,
@@ -160,6 +165,14 @@ def main():
         assert result["counted_requests"] == [expected]
         assert trial["passed"] and trial["requested"] == trial["verified"] == expected
         assert trial["input_tokens"] > 0 and trial["output_tokens"] > 0
+        if suite == "guided":
+            assert [(row["prompt"], row["locale"]) for row in trial["cases"]] == [
+                (name, lang) for name in names for lang in ("en", "fa")
+            ]
+            assert all(row["passed"] and row["metered"] and row["schema"] for row in trial["cases"])
+            assert [row["locale"] for row in trial["playbooks"]] == ["en", "fa"]
+            assert all(row["passed"] and row["metered"] and row["playbook"] == "pipeline_snapshot"
+                       and row["reads"] == row["priorities"] == 2 for row in trial["playbooks"])
         result.update(passed=True, finished=datetime.now(UTC).isoformat())
         save("complete")
     except Exception as exc:

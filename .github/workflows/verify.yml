@@ -21,7 +21,7 @@ on:
       inference_suite:
         description: Bilingual prompt set for the OpenSandbox CPU inference task
         type: choice
-        options: [kadr, hire, shared, absence]
+        options: [kadr, hire, shared, absence, guided]
         default: kadr
       sample:
         description: Synthetic Kadr documents for the benchmark task

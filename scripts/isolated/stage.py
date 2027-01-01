@@ -312,10 +312,10 @@ def main():
     elif task in {"registry", "inference"}:
         if task == "inference":
             suite = os.environ.get("INFERENCE_SUITE") or "kadr"
-            if suite not in {"kadr", "hire", "shared", "absence"}:
+            if suite not in {"kadr", "hire", "shared", "absence", "guided"}:
                 raise ValueError("Unknown inference suite")
             (JOB / "inference-suite").write_text(suite)
-            for name in ("inference.py", "core_inference.py", "absence_cases.py"):
+            for name in ("inference.py", "core_inference.py", "absence_cases.py", "guided_cases.py"):
                 shutil.copyfile(SOURCE / name, JOB / name)
         for name in ("guides", "theme", "refine", "journeys", "registry", "registry_exports",
                      "registry_fixtures", "registry_test"):
