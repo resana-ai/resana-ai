@@ -2519,5 +2519,18 @@
     "source": [
       "apps/platform/src/kadr_platform/services/documents.py"
     ]
+  },
+  "kadr-lettering": {
+    "product": "kadr",
+    "kind": "api",
+    "tests": [
+      "apps/intake/tests/test_scan_identity.py",
+      "apps/intake/tests/test_printed_job.py"
+    ],
+    "source": [
+      "apps/intake/src/kadr_intake/image_resume.py",
+      "apps/intake/src/kadr_intake/printed_rows.py",
+      "apps/intake/src/kadr_intake/printed_job.py"
+    ]
   }
 }
