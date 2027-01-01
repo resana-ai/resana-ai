@@ -1,10 +1,13 @@
 """One real project in four fresh Chromium contexts. No browser state is saved."""
 
+import asyncio
+from contextlib import suppress
 import json
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright, expect
 
 import receipt
@@ -14,6 +17,46 @@ MESSAGES = Path("/work/src/niroo/apps/web/src/i18n/messages")
 
 def prefix(lang):
     return "/fa" if lang == "fa" else ""
+
+
+async def failure_state(page):
+    # Return only counts and flags. No markup, field values or location strings.
+    return await page.evaluate("""() => {
+        const visible = selector => [...document.querySelectorAll(selector)].filter(
+            node => node.getClientRects().length && getComputedStyle(node).visibility === "visible"
+        );
+        const count = selector => visible(selector).length;
+        const root = document.documentElement;
+        const path = location.pathname;
+        const hires = root.lang === "fa" ? "/fa/hires" : "/hires";
+        const links = visible("nav a").filter(a => a.getAttribute("href") === hires);
+        const current = links.filter(a => a.getAttribute("aria-current") === "page");
+        const dialog = document.querySelector("dialog[open]");
+        return {
+            list: path === hires,
+            detail: path.startsWith(hires + "/"),
+            query: new URLSearchParams(location.search).has("q"),
+            persian: root.lang === "fa",
+            rtl: root.dir === "rtl",
+            dark: root.dataset.theme === "dark",
+            overflow: root.scrollWidth > innerWidth + 1,
+            main_overflow: visible("main").some(node => node.scrollWidth > node.clientWidth + 1),
+            headings: count("main h1"),
+            list_links: links.length,
+            current_workspace: current.filter(a => !a.closest("main")).length,
+            current_filters: current.filter(a => a.closest("main")).length,
+            cards: count("main a.hire-entry"),
+            searches: count('main input[type="search"]'),
+            busy: count('main section[aria-busy="true"]'),
+            owner_messages: count('main [data-from="owner"]'),
+            dialogs: count("dialog[open]"),
+            focus_in_dialog: Boolean(dialog?.contains(document.activeElement)),
+            focus_on_button: document.activeElement?.tagName === "BUTTON",
+            pins: count("dialog[open] button[data-pin]"),
+            selected_pins: count('dialog[open] button[data-pin][aria-current="step"]'),
+            pressed: count('dialog[open] button[aria-pressed="true"]'),
+        };
+    }""")
 
 
 async def activate(control, touch):
@@ -29,19 +72,20 @@ async def activate(control, touch):
 async def fit(control, minimum=0):
     await expect(control).to_be_visible()
     await control.scroll_into_view_if_needed()
-    assert await control.evaluate("""(node, minimum) => {
+    left, right, width, height, overflow = await control.evaluate("""node => {
         const box = node.getBoundingClientRect();
-        return box.left >= -1 && box.right <= innerWidth + 1
-            && box.height >= minimum - 0.5 && box.width >= minimum - 0.5
-            && node.scrollWidth <= node.clientWidth + 1;
-    }""", minimum)
+        return [box.left, innerWidth - box.right, box.width, box.height, node.scrollWidth - node.clientWidth];
+    }""")
+    assert left >= -1 and right >= -1
+    assert width >= minimum - 0.5 and height >= minimum - 0.5
+    assert overflow <= 1
 
 
 async def chrome(page, lang, title):
     html = page.locator("html")
     await expect(html).to_have_attribute("lang", lang)
     await expect(html).to_have_attribute("dir", "rtl" if lang == "fa" else "ltr")
-    await expect(page.locator("main h1")).to_have_text(title)
+    await expect(page.locator("main h1:visible")).to_have_text(title)
     # Linux renders Ctrl K after hydration, including in the hidden wide header.
     await expect(page.locator("header.workspace-top .rcp-field kbd")).to_have_text("Ctrl K")
     await page.evaluate("() => document.fonts.ready.then(() => true)")
@@ -97,6 +141,25 @@ async def palette(page, touch, lang, approvals, web, view):
     receipt.checked(view, "approvals")
 
 
+async def return_to_hires(page, touch, web, lang, labels, card):
+    route = prefix(lang) + "/hires"
+    workspace = page.get_by_role("navigation", name=labels["nav"]["label"], exact=True)
+    link = workspace.get_by_role("link", name=labels["nav"]["hires"], exact=True)
+    await expect(workspace).to_have_count(1)
+    await expect(link).to_have_attribute("href", route)
+    await fit(link, 44 if touch else 0)
+    await activate(link, touch)
+    await expect(page).to_have_url(web + route)
+    await chrome(page, lang, labels["hireList"]["title"])
+    # The Active filter and workspace link point to the same default route.
+    filters = page.get_by_role("navigation", name=labels["hireList"]["filter"], exact=True)
+    active = filters.get_by_role("link", name=labels["hireList"]["filters"]["active"], exact=True)
+    await expect(link).to_have_attribute("aria-current", "page")
+    await expect(active).to_have_attribute("href", route)
+    await expect(active).to_have_attribute("aria-current", "page")
+    await expect(card).to_be_visible()
+
+
 async def diagram(page, touch, lang):
     name = "نمای بزرگ روند استخدام" if lang == "fa" else "Explore hiring steps"
     launch = page.get_by_role("button", name=name, exact=True)
@@ -108,7 +171,7 @@ async def diagram(page, touch, lang):
     caption = dialog.locator("p[aria-live=polite]")
     await expect(pins).to_have_count(3)
     await expect(choices).to_have_count(3)
-    texts = set()
+    texts = []
     for index in range(3):
         pin, choice = pins.nth(index), choices.nth(index)
         await fit(pin, 44)
@@ -122,30 +185,34 @@ async def diagram(page, touch, lang):
         await expect(pin).to_have_attribute("aria-current", "step")
         await expect(choice).to_have_attribute("aria-pressed", "true")
         await expect(caption).to_have_text(re.compile(r"\S"))
-        texts.add((await caption.inner_text()).strip())
-    assert len(texts) == 3
+        if texts:
+            await expect(caption).not_to_have_text(texts[-1])
+        texts.append((await caption.inner_text()).strip())
+    assert len(set(texts)) == 3
     await activate(choices.first, touch)
     await expect(pins.first).to_have_attribute("aria-current", "step")
+    await expect(caption).to_have_text(texts[0])
     await page.keyboard.press("Escape")
     await expect(dialog).to_be_hidden()
     await expect(launch).to_be_focused()
 
 
-async def project_filter(page, touch, web, lang, card, view, messages):
+async def project_filter(page, touch, web, lang, card, view, messages, project):
     other = "fa" if lang == "en" else "en"
     root = web + prefix(lang) + "/hires"
     control = page.locator("header.workspace-top" if touch else "aside.chrome-scope")
-    filters = page.locator("main section[aria-busy]")
+    filters = page.get_by_role("region", name=re.compile(r"^(?:Project filters|فیلتر پروژه‌ها)$"))
     search = filters.get_by_role("searchbox")
     status = filters.get_by_role("status")
     one = "۱ پروژه" if lang == "fa" else "1 project"
     zero = "۰ پروژه" if lang == "fa" else "0 projects"
-    clear = filters.get_by_role("button", name="پاک کردن همه" if lang == "fa" else "Clear all")
+    clear = filters.get_by_role("button", name="پاک کردن همه" if lang == "fa" else "Clear all", exact=True)
     await expect(status).to_have_text(one)
     await search.fill("Orchard")
     await expect(page).to_have_url(root + "?q=Orchard")
     await expect(status).to_have_text(zero)
-    await expect(page.locator("main .hire-entry")).to_have_count(0)
+    cards = page.locator("main a.hire-entry:visible")
+    await expect(cards).to_have_count(0)
     await search.fill("Cashier")
     await expect(page).to_have_url(root + "?q=Cashier")
     await expect(status).to_have_text(one)
@@ -159,7 +226,8 @@ async def project_filter(page, touch, web, lang, card, view, messages):
         await chrome(page, target, messages[target]["hireList"]["title"])
         await expect(search).to_have_value("Cashier")
         await expect(status).to_have_text("۱ پروژه" if target == "fa" else "1 project")
-        await expect(page.locator("main .hire-entry h3")).to_have_text("Cashier")
+        await expect(cards).to_have_attribute("href", f"{prefix(target)}/hires/{project}")
+        await expect(cards.locator("h3")).to_have_text("Cashier")
     receipt.checked(view, "language")
     chrome_text = messages[lang]["chrome"]
 
@@ -193,28 +261,22 @@ async def navigate(page, view, lang, touch, web, project, request, auth, message
     await expect(page).to_have_url(start)
     await chrome(page, lang, labels["hireList"]["title"])
     assert auth == ["login", "authorize", "callback"]
-    card = page.locator(f'main a.hire-entry[href="{route}/{project}"]')
+    card = page.locator(f'main a.hire-entry[href="{route}/{project}"]:visible')
     await expect(card.locator("h3")).to_have_text("Cashier")
     receipt.checked(view, "sign-in")
     await palette(page, touch, lang, labels["approvals"], web, view)
-    link = page.locator(f'nav:visible a[href="{route}"]')
-    await fit(link, 44 if touch else 0)
-    await activate(link, touch)
-    await expect(page).to_have_url(web + route)
-    await expect(link).to_have_attribute("aria-current", "page")
-    await chrome(page, lang, labels["hireList"]["title"])
-    await expect(card).to_be_visible()
+    await return_to_hires(page, touch, web, lang, labels, card)
     receipt.checked(view, "navigation")
     await diagram(page, touch, lang)
     receipt.checked(view, "diagram")
-    await project_filter(page, touch, web, lang, card, view, messages)
+    await project_filter(page, touch, web, lang, card, view, messages, project)
     await activate(card, touch)
     await expect(page).to_have_url(web + route + "/" + project)
     await chrome(page, lang, "Cashier")
     await expect(page.locator('main [data-from="owner"]')).to_have_text(request)
     receipt.checked(view, "project")
     actions = labels["hire"]["actions"]
-    opener = page.locator("main").get_by_role("button", name=actions["cancel"], exact=True)
+    opener = page.locator("main header").get_by_role("button", name=actions["cancel"], exact=True)
     await activate(opener, touch)
     confirm = page.get_by_role("dialog", name=actions["confirm"]["cancel"]["title"], exact=True)
     await fit(confirm)
@@ -287,7 +349,15 @@ async def visit(browser, core, owner, web, project, request, unchanged, messages
         page.set_default_timeout(12_000)
         page.on("pageerror", page_error)
         context.on("response", observe)
-        await navigate(page, view, lang, touch, web, project, request, auth, messages)
+        try:
+            await navigate(page, view, lang, touch, web, project, request, auth, messages)
+        except Exception:
+            with suppress(Exception):
+                state = await asyncio.wait_for(failure_state(page), timeout=2)
+                data = receipt.read()
+                data["views"][view]["at_failure"] = state
+                receipt.write(data)
+            raise
         assert len(context.pages) == 1 and auth == ["login", "authorize", "callback"]
         await unchanged()
         receipt.checked(view, "unchanged")
@@ -322,10 +392,20 @@ async def run_matrix(core, owner, web, project, request, unchanged):
                     row["stopped_at"] = (
                         receipt.CHECKS[index] if index < len(receipt.CHECKS) else "view-verdict"
                     )
+                    if isinstance(exc, PlaywrightTimeout):
+                        row["reason"] = "timeout"
+                    elif "strict mode violation" in str(exc):
+                        row["reason"] = "ambiguous-control"
+                    elif isinstance(exc, AssertionError):
+                        row["reason"] = "assertion"
+                    else:
+                        row["reason"] = "view-error"
+                    row["lines"] = []
                     line = exc.__traceback__
                     while line:
                         if line.tb_frame.f_code.co_filename == __file__:
                             row["line"] = line.tb_lineno
+                            row["lines"].append(line.tb_lineno)
                         line = line.tb_next
                     row["passed"] = False
                     receipt.write(data)

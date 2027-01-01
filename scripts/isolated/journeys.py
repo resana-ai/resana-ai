@@ -87,11 +87,14 @@ def database(product):
             if product == "niroo":
                 urls["NIROO_TEST_PG_ADMIN"] = f"postgresql+asyncpg://{host}/postgres"
             with ExitStack() as stack:
-                if product == "resana-core":
+                if product in {"resana-core", "pazira"}:
                     stack.enter_context(loopback(
                         base, 25481, "valkey-server", "--bind", "127.0.0.1", "--port", "25481",
                         "--save", "", "--appendonly", "no", "--dir", str(base),
                     ))
+                if product == "pazira":
+                    urls["PAZIRA_TEST_VALKEY_PORT"] = "25481"
+                if product == "resana-core":
                     stack.enter_context(loopback(
                         base, 25483, "/work/mailpit", "--listen", "127.0.0.1:25483",
                         "--smtp", "127.0.0.1:25482", "--disable-version-check", "--enable-chaos",

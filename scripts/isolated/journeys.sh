@@ -15,12 +15,14 @@ export NODE_OPTIONS=--max-old-space-size=2400 GOMAXPROCS=2 RAYON_NUM_THREADS=2
     postgresql-17 postgresql-client-17 util-linux fontconfig fonts-dejavu-core libmagic1 \
     libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libcairo2
 )
-# Core test fixtures can use isolated loopback services instead of Docker.
-if [[ "$suite" == registry ]] || grep -q '"resana-core"' job/journeys.json; then
+# Core and Pazir use fresh loopback Valkey instances with no persistence.
+if [[ "$suite" == registry ]] || grep -Eq '"resana-core"|"pazir"' job/journeys.json; then
   (
     umask 022
     apt-get -qq install -y --no-install-recommends valkey-server
   )
+fi
+if [[ "$suite" == registry ]] || grep -q '"resana-core"' job/journeys.json; then
   mailpit=$(mktemp)
   curl -fLsS --retry 3 --max-time 120 \
     https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz -o "$mailpit"
