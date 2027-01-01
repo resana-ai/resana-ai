@@ -6,9 +6,18 @@ on:
       task:
         description: Verification to run in a fresh OpenSandbox
         type: choice
-        options: [runtime, packages, guides, screens, intake, theme]
+        options: [runtime, packages, guides, screens, intake, theme, benchmark]
         default: runtime
         required: true
+      sample:
+        description: Synthetic Kadr documents for the benchmark task
+        type: choice
+        options: [development, holdout]
+        default: development
+      candidate:
+        description: Full Kadr main commit, required for the holdout
+        type: string
+        required: false
       previews:
         description: Optional public repo=commit pairs for guide sources based on main
         type: string
@@ -49,6 +58,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEWS: ${{ inputs.previews }}
+          SAMPLE: ${{ inputs.sample }}
+          CANDIDATE: ${{ inputs.candidate }}
           RELEASES: ${{ inputs.releases }}
           GIT_TERMINAL_PROMPT: "0"
         run: python scripts/isolated/stage.py

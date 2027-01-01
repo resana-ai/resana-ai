@@ -127,10 +127,19 @@ def main():
     shutil.copyfile(ROOT / "scripts/products.json", JOB / "products.json")
     if task == "packages":
         packages(pairs)
-    elif task == "intake":
+    elif task in {"intake", "benchmark"}:
         scripts(task)
         shutil.copyfile(SOURCE / "guides.py", JOB / "guides.py")
         revisions = {"kadr": pin("kadr")}
+        if task == "benchmark":
+            sample = os.environ.get("SAMPLE", "development")
+            candidate = os.environ.get("CANDIDATE", "")
+            if sample not in {"development", "holdout"}:
+                raise ValueError("Unknown sample")
+            if (candidate or sample == "holdout") and candidate != revisions["kadr"]:
+                raise ValueError("Freeze the benchmark candidate at the current public Kadr revision")
+            shutil.copyfile(SOURCE / "corpus.py", JOB / "corpus.py")
+            (JOB / "sample").write_text(sample + "\n")
         (JOB / "revisions.json").write_text(json.dumps(revisions))
         print(json.dumps(revisions))
     elif task in {"guides", "screens", "theme"}:

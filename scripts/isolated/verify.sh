@@ -18,7 +18,7 @@ print(json.dumps(receipt))
 PY
 case "$1" in
   runtime) exit 0 ;;
-  guides|screens|packages|intake|theme)
+  guides|screens|packages|intake|theme|benchmark)
     export DEBIAN_FRONTEND=noninteractive
     sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
     echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80retry
@@ -36,6 +36,7 @@ case "$1" in
     bash job/packages.sh
     ;;
   intake) bash job/intake.sh ;;
+  benchmark) bash job/benchmark.sh "$(cat job/sample)" ;;
   theme) bash job/theme.sh ;;
   guides|screens)
     bash job/guides.sh
