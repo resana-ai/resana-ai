@@ -21,6 +21,7 @@ from fori_api.ids import new_id
 from fori_api.models import Branch
 from fori_api.models.candidates import Applicant, Application, ApplySession, EligibilityResult
 from fori_api.models.hiring import Opening, Requisition, RuleSet
+from fori_api.models.platform import OutboxEvent
 from fori_api.models.scheduling import ScheduledMessage
 from fori_api.models.work import FunnelEvent
 import receipt
@@ -170,6 +171,10 @@ async def inspect_record(shop, name, step, state):
             "legal_age_band": "adult", "document:health_card": "have", "custom:1": "yes",
             "shift_coverage": 5 if corrected else 1,
         }
+        applied = select(FunnelEvent).where(FunnelEvent.kind == "applied")
+        outbox = select(OutboxEvent).where(OutboxEvent.topic == "fori.application")
+        notices = [json.loads(row.payload) for row in await db.scalars(outbox)]
+        received = [notice for notice in notices if notice["type"] == "fori.application.received"]
         if step == "draft":
             assert session.step == "answers" and session.submitted_at is None
             draft = session.answers_partial
@@ -179,6 +184,7 @@ async def inspect_record(shop, name, step, state):
             assert draft["answers"] == {**expected, "earliest_start": start}
             assert await db.scalar(select(Application.id)) is None
             assert await db.scalar(select(ScheduledMessage.id)) is None
+            assert await db.scalar(applied) is None and not received
             state.update(session=session.id, start=start)
             return
 
@@ -199,10 +205,23 @@ async def inspect_record(shop, name, step, state):
             EligibilityResult.application_id == application.id,
         ))
         assert sorted(results) == (["fix", "submit"] if corrected else ["submit"])
-        event = (await db.scalars(select(FunnelEvent).where(FunnelEvent.kind == "applied"))).one()
-        assert event.application_id == application.id
+        # The funnel is anonymous. The transactional receipt carries the application ID.
+        event = (await db.scalars(applied)).one()
+        assert event.tenant_id == shop.org and event.requisition_id == application.requisition_id
+        assert event.opening_id == session.opening_id and event.branch_id == shop.branches["here"]
+        assert event.channel == application.source_channel and event.publication_id == application.publication_id
+        [notice] = received
+        assert notice["tenantid"] == shop.org and notice["subject"] == application.id
+        data = notice["data"]
+        assert data["application_id"] == application.id and data["requisition_id"] == shop.requisition
+        assert data["branch_ids"] == application.branch_prefs and data["source"]["channel"] == "link"
+        assert data["eligibility"] == "needs_review"  # The initial decision remains in the receipt after correction.
         ack = (await db.scalars(select(ScheduledMessage).where(ScheduledMessage.kind == "ack"))).one()
         assert ack.application_id == application.id and ack.status == "pending" and ack.attempts == 0
+        assert ack.sent_at is None and ack.idempotency_key == f"{application.id}:ack"
+        assert event.id == state.setdefault("applied", event.id)
+        assert notice == state.setdefault("received", notice)
+        assert ack.id == state.setdefault("ack", ack.id)
 
 
 @pytest.mark.parametrize("language", ["en", "fa"])
