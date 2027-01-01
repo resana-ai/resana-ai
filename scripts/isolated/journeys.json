@@ -1583,7 +1583,8 @@
     "kind": "web",
     "web": "apps/web",
     "tests": [
-      "apps/web/src/components/crumb-link.test.tsx"
+      "apps/web/src/components/crumb-link.test.tsx",
+      "apps/web/src/app/[locale]/app/event-types/[id]/page.test.tsx"
     ],
     "source": [
       "apps/web/src/components/app-link.tsx",

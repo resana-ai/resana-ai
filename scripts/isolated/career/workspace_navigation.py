@@ -299,13 +299,17 @@ def record_paths(rows, records):
         selected, = [str(r["id"]) for r in books if r["progress"] == 40]
     else:
         assert len(records["applications"]) == 2
-        keys = list(records["applications"])
-        selected, = [key for key, status in records["applications"].items() if status == "draft"]
+        # Pending drafts live in the approval inbox. History excludes them.
+        cancelled, = [key for key, status in records["applications"].items() if status == "cancelled"]
+        draft, = [key for key, status in records["applications"].items() if status == "draft"]
+        pending, = [card for card in rows["approval_cards"]
+                    if str(card["submission_id"]) == draft and card["decision"] == "pending"]
+        return {ENTRY + "/" + cancelled}, ENTRY + "/" + cancelled, "/approvals/" + str(pending["id"])
     return {ENTRY + "/" + key for key in keys}, ENTRY + "/" + selected
 
 
 async def records_and_detail(page, main, base, paths, phone, row):
-    expected, chosen = paths
+    expected, chosen = paths[:2]
     links = main.locator(f'li a[href*="{ENTRY}/"]:visible').filter(has=page.locator("bdi"))
     await expect(links).to_have_count(len(expected))
     actual = await links.evaluate_all("items => items.map(el => el.href)")
@@ -336,7 +340,8 @@ async def records_and_detail(page, main, base, paths, phone, row):
         await expect(detail.locator('select[name="progress"]:visible')).to_have_value("40")
         await expect(detail.locator("h1:visible")).to_have_text(title)
     else:
-        await expect(detail.locator('a[href*="/approvals/"]:visible')).to_be_visible()
+        cancelled = "لغو شد و فرستاده نشد" if row["locale"] == "fa" else "Cancelled, not sent"
+        await expect(detail.get_by_text(cancelled, exact=True)).to_be_visible()
         await expect(detail.locator("h1:visible")).to_have_text(title)
     await layout(page)
 
@@ -400,7 +405,7 @@ async def figure(page, main, base, phone, row):
         row["markers"] += 1
 
 
-async def captions(page, main, base, phone, row):
+async def captions(page, main, base, phone, row, paths):
     for index, route in enumerate(TARGETS):
         if index:
             main = await load_list(page, base + LIST, row["locale"])
@@ -424,6 +429,16 @@ async def captions(page, main, base, phone, row):
             await expect(heading).not_to_have_text(prior_heading, use_inner_text=True)
             await expect(heading).to_have_text(re.compile(r"\S"))
         await layout(page)
+        if PRODUCT == "jooya" and route == "/approvals":
+            inbox = new.locator('li a[href*="/approvals/"]:visible').filter(has=page.locator("bdi"))
+            await expect(inbox).to_have_count(1)
+            assert await inbox.evaluate("el => el.href") == base + paths[2]
+            await expect(inbox).to_have_accessible_name(re.compile(r"\S"))
+            title = (await inbox.locator("bdi").inner_text()).strip()
+            assert title
+            detail = await follow(page, inbox, base + paths[2], phone, row)
+            await expect(detail.locator("h1:visible")).to_have_text(title)
+            row["records"] += 1
         row["text_destinations"] += 1
 
 
@@ -448,7 +463,7 @@ async def exercise_view(page, web, phone, paths, row):
     main = await load_list(page, base + LIST, row["locale"])
     await figure(page, main, base, phone, row)
     save(row, "text")
-    await captions(page, main, base, phone, row)
+    await captions(page, main, base, phone, row, paths)
     assert row["markers"] == row["text_destinations"] == 4
 
 
@@ -482,6 +497,21 @@ async def check_workspace(page, web, db, records, first_locale):
                 assert not writes and await snapshot(db) == before
                 row["passed"] = True
                 row["step"] = "complete"
+            except Exception:
+                if not page.is_closed():
+                    row["overflow"] = await page.evaluate("""() => {
+                        const extra = document.documentElement.scrollWidth - innerWidth;
+                        if (extra <= 1) return null;
+                        const outside = Array.from(document.querySelectorAll('main *')).map(n => {
+                            const r = n.getBoundingClientRect();
+                            return [n.tagName, Math.round(r.x), Math.round(r.width),
+                              (n.getAttribute('class') || '').split(' ').filter(
+                                t => /^[a-z-]{1,28}$/.test(t)
+                              ).slice(0, 4)];
+                        }).filter(([, x, w]) => w && (x < -1 || x + w > innerWidth + 1));
+                        return {extra, boxes: outside.slice(0,10)};
+                    }""")
+                raise
             finally:
                 row["blocked_writes"] = writes
                 save(row, row["step"])
