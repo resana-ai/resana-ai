@@ -195,6 +195,12 @@ def quality(src, case):
             steps.append(("mypy-tests", src, [
                 ".venv/bin/mypy", "--explicit-package-bases", *case["tests"],
             ]))
+        elif case.get("product") == "resana-core" and case.get("browser"):
+            # Core's Playwright tests import their peers as top-level modules.
+            # Give mypy their import names too, avoiding a second integration.* copy.
+            assert all(Path(path).parent == Path("tests/integration") for path in paths)
+            modules = [part for path in paths for part in ("-m", Path(path).stem)]
+            steps.append(("mypy", src, [".venv/bin/mypy", *modules]))
         else:
             steps.append(("mypy", src, [".venv/bin/mypy", *paths]))
     checks = {}

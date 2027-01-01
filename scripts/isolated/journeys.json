@@ -614,5 +614,32 @@
       "apps/api/src/tajrobe_api/services/availability_engine.py",
       "apps/api/src/tajrobe_api/services/onboarding_service.py"
     ]
+  },
+  "sohbat-practice": {
+    "product": "sohbat",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_practice_calendar.py",
+      "apps/api/tests/integration/test_practice_reminders.py",
+      "apps/api/tests/integration/test_practice_flow.py",
+      "apps/api/tests/integration/test_practice_resume.py"
+    ],
+    "source": [
+      "apps/api/src/sohbat_api/api/v1/practice.py",
+      "apps/api/src/sohbat_api/services/practice.py"
+    ]
+  },
+  "tajrobe-price": {
+    "product": "tajrobe",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/lib/mutations.test.ts"
+    ],
+    "source": [
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
   }
 }
