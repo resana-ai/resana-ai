@@ -208,6 +208,26 @@ def main():
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
+    elif task in {"shared-nav", "hire-nav"}:
+        for name in ("guides.py", "theme.py", "refine.py"):
+            shutil.copyfile(SOURCE / name, JOB / name)
+        if task == "shared-nav":
+            scripts("shared_nav")
+            for name in ("journeys.py", "shared_fixture.py", "shared_views.py"):
+                shutil.copyfile(SOURCE / name, JOB / name)
+            products = ("resana-core", "tik", "vaght")
+        else:
+            (JOB / "career").mkdir()
+            for name in ("runner.py", "product_build.py", "progress.py"):
+                shutil.copyfile(SOURCE / "career" / name, JOB / "career" / name)
+            (JOB / "hire-nav").mkdir()
+            for name in ("exercise.py", "hire_views.py", "launch.py", "receipt.py", "run.sh"):
+                shutil.copyfile(SOURCE / "hire-nav" / name, JOB / "hire-nav" / name)
+            products = ("resana-core", "niroo")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
+        print(json.dumps(revisions, indent=2))
     elif task == "registry":
         for name in ("guides", "theme", "refine", "journeys", "registry", "registry_exports",
                      "registry_fixtures", "registry_test"):
