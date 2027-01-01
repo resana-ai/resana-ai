@@ -183,7 +183,7 @@ async def missing_counts(body, need_tokens):
 
 
 @asynccontextmanager
-async def observed_chat(proof, rid=None):
+async def observed_chat(proof, rid=None, *, check_candidate=None):
     """Passive hooks. Inspect HTTPX's buffered request/response only after _turn returns."""
     client = proof.core.rt.ai.router._http
     requests = []
@@ -242,6 +242,8 @@ async def observed_chat(proof, rid=None):
                     max_tokens=amount(body.get("max_tokens")),
                     core_estimate=ChatRequest(messages=messages, tools=tools).prompt_tokens(),
                 )
+                if check_candidate is not None and info["result"] == "choice":
+                    info["candidate"] = await check_candidate(responses[id(request)].json())
                 need_tokens = not (info.get("n_prompt_tokens") or info.get("prompt_tokens"))
                 if info["result"] != "choice" and (need_tokens or not info.get("n_ctx")):
                     if request.content not in recounts:
@@ -256,6 +258,60 @@ async def observed_chat(proof, rid=None):
 def exact(left, right):
     # A JSON boolean is not 1. Keep the argument values and types Core recorded.
     return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
+QUIET_KEYS = ("quiet_hours_start", "quiet_hours_end")
+QUIET_TIMES = {"22:00", "08:00", "22:30", "07:30"}
+DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def quiet_clock(value, expected):
+    """Export only the four public scenario times and comparisons, never arbitrary values."""
+    result = {"expected": label(expected, QUIET_TIMES), "exact": value == expected}
+    if not isinstance(value, str):
+        return {**result, "format": "null" if value is None else "non_string"}
+    plain = value.strip().translate(DIGITS)
+    match = re.fullmatch(r"([01]?[0-9]|2[0-3]):([0-5][0-9])(:00)?", plain)
+    if not match:
+        return {**result, "format": "other"}
+    clock = f"{int(match[1]):02d}:{match[2]}"
+    return {
+        **result, "clock": label(clock, QUIET_TIMES), "same_time": clock == expected,
+        "format": "seconds" if match[3] else "minutes",
+        "localized": plain != value.strip(), "padded": len(match[1]) == 2,
+    }
+
+
+def proposal_details(offered, target, call, expected):
+    """Names and keys must come from the discovered, visible public tool definitions."""
+    selected = next((s for s in offered if s.name == call.name), None)
+    visible = {s.name for s in offered if s.product == PRODUCT}
+    data = {
+        "selected": label(call.name, visible),
+        "selected_slot": offered.index(selected) + 1 if selected else None,
+        "target_slot": offered.index(target) + 1,
+        "selected_class": label(selected.tool_class if selected else None,
+                                {"read", "write", "outward", "critical"}),
+    }
+    if not isinstance(call.arguments, dict):
+        return {**data, "keys": "not_object"}
+    supplied = set(call.arguments)
+    known = set(target.input_schema.get("properties", {}))
+    if selected and selected.product == PRODUCT:
+        known.update(selected.input_schema.get("properties", {}))
+    missing, extra = set(expected) - supplied, supplied - set(expected)
+    data.update(
+        keys="both" if missing and extra else "missing" if missing else "extra" if extra else "exact",
+        public_keys=sorted(supplied & known), unknown_keys=len(supplied - known),
+        missing_keys=sorted(missing & known), extra_nulls=sum(call.arguments[k] is None for k in extra),
+    )
+    if target.name == "masir.update_reminder_settings":
+        data["quiet_hours"] = {
+            key: quiet_clock(call.arguments[key], expected[key]) if key in supplied else
+            {"expected": label(expected[key], QUIET_TIMES), "format": "missing"}
+            for key in QUIET_KEYS
+        }
+    return data
 
 
 def confirm(case, lang, answer, expected):
@@ -480,6 +536,8 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
         arguments = calls[0].arguments
         proof.row.update(arguments_parsed=not calls[0].error,
                          expected_keys=isinstance(arguments, dict) and set(arguments) == set(expected))
+        if PRODUCT in {"jooya", "masir"}:
+            proof.row["selection"] = proposal_details(offered, spec, calls[0], expected)
     proof.mark("proposal")
     assert not proposal.payload.get("omitted_reads")
     call, = calls
@@ -550,6 +608,12 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
     answer = finished["output"]["answer"]
     assert answer == reply.payload["content"] and answer.strip()
     assert await snapshot(db) == after
+    if proof.row["case"] == "quiet-hours":
+        times = re.findall(r"(?<!\d)\d{1,2}:\d{2}(?::00)?(?!\d)", answer.replace("*", ""))
+        proof.row["reply_times"] = {
+            "count": len(times),
+            "endpoints": [quiet_clock(t, expected[k]) for k, t in zip(QUIET_KEYS, times)],
+        }
     proof.mark("acknowledgement")
     confirm(proof.row["case"], lang, answer, expected)
     proof.passed()

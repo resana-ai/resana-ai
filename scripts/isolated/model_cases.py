@@ -1,12 +1,15 @@
 """Collect in Core's tests/integration directory in an isolated career-model job."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import time
+from functools import partial
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -24,7 +27,7 @@ from exercise import (
     ADDRESSES, API, ASGI, BACKEND, REPO, SOURCE, WEB, account, basic_env, manifests, process, ready,
 )
 from flows import STUDIO, job_feed
-from model_turn import DIAGNOSTIC, ENDPOINT, LOCAL, MODEL, RESULT, Evidence, action, observed_chat, wanted
+from model_turn import DIAGNOSTIC, ENDPOINT, LOCAL, MODEL, RESULT, Evidence, action, label, observed_chat, wanted
 from paired import only
 
 CPU_SECONDS = 420
@@ -325,6 +328,44 @@ async def prepare_for_rewrite(proof, db, person, key):
     yield before, after, None
 
 
+_LETTER_CHECK = """
+import json
+import sys
+from jooya_api.ai.letter import letter_problems
+print(json.dumps(letter_problems(**json.load(sys.stdin))))
+"""
+_PROBLEMS = {"length", "contact", "placeholder", "number", "years", "degree", "requirement", "term"}
+
+
+async def letter_diagnostic(response, *, lang, title, company, facts):
+    """Independently classify the buffered CPU text. Core may transform it before delivery."""
+    content = response["choices"][0]["message"].get("content")
+    if not isinstance(content, str):
+        return {"text": False}
+    letter = re.sub(r"<think>.*?</think>", "", content, flags=re.S | re.I).strip().strip('"«»').strip()
+    summary = {
+        "text": True,
+        "role": bool(re.search(r"\bedit\w*" if lang == "en" else "ویراست|ویرایش", letter, re.I)),
+        "work": bool(re.search(r"\b(?:article|headline|monthly)" if lang == "en"
+                               else "مقال|تیتر|عنوان|ماهانه|ماهنامه", letter, re.I)),
+        "closing_slot": bool(re.search(r"[\[<{][^<\[{\n]{0,60}[\]}>]\s*[.,!،]?\s*$", letter)),
+    }
+    # Use Jooya's own validator in its own environment. No arguments, text or logs in the receipt.
+    try:
+        check = await asyncio.to_thread(
+            subprocess.run, [str(REPO / ".venv/bin/python"), "-c", _LETTER_CHECK],
+            input=json.dumps(dict(letter=letter, facts=facts, title=title, company=company)).encode(),
+            cwd=REPO / BACKEND, env=basic_env(), timeout=12, check=True,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        )
+        problems = json.loads(check.stdout)
+        if isinstance(problems, list):
+            summary["validator"] = [label(p, _PROBLEMS) for p in problems]
+    except (ValueError, OSError, subprocess.SubprocessError):
+        summary["validator_unavailable"] = True
+    return summary
+
+
 async def jooya(proof, db, owner):
     scopes = ("openid profile email jooya.settings:read jooya.settings:write "
               "jooya.opportunities:read jooya.applications:read jooya.applications:write "
@@ -361,7 +402,7 @@ async def jooya(proof, db, owner):
                 json.dumps({"title": title, "description": "Editing a monthly journal."}),
                 " ".join(part.replace(" ", "").casefold() for part in (title, company)))
 
-        for lang, key, title, _ in feed:
+        for lang, key, title, company in feed:
             if not (wanted("draft", lang) or wanted("letter", lang)):
                 continue
             writing_only = not wanted("draft", lang)
@@ -406,9 +447,22 @@ async def jooya(proof, db, owner):
                 person.headers["Authorization"] = "Bearer " + fresh
             path = f"approvals/{card['id']}/"
             proof.mark("rewrite")
-            async with observed_chat(proof):
+            inspect = partial(
+                letter_diagnostic, lang=lang, title=title, company=company,
+                facts=[r["content"] for r in after["user_facts"] if r["user_id"] == owner.user_id],
+            )
+            async with observed_chat(proof, check_candidate=inspect):
                 proposal = await person.post(path + "draft", json={"language": lang}, timeout=110)
             proof.row["http"] = proposal.status_code
+            if proposal.is_error:
+                try:
+                    error = proposal.json()
+                except ValueError:
+                    error = {}
+                proof.row["response_code"] = label(
+                    error.get("code") if isinstance(error, dict) else None,
+                    {"draft-refused", "fact-lock", "ai-unavailable", "not-found", "validation-error"},
+                )
             assert await snapshot(db) == after
             # Jooya's service call omits the org header. It still creates a real
             # Core call record, without a per-org charge or an invented run ID.
