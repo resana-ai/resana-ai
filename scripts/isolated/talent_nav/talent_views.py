@@ -211,8 +211,9 @@ async def return_to_list(page, label, phone):
 
 
 def record_links(main, path):
-    # The Vitrin illustration also includes a link to /resumes/new.
-    return main.locator(f'ul:not(.iso-routes) > li a[href^="{path}/"]:not([href$="/new"]):visible')
+    # Separ's advice cards point to the same case, even with an empty filtered list.
+    # Only the directory rows are filtered. The résumé illustration also links to /new.
+    return main.locator(f'ul:not(.iso-routes) > li:not([data-step]) a[href^="{path}/"]:not([href$="/new"]):visible')
 
 
 async def check_records(main, path, records):
@@ -221,7 +222,7 @@ async def check_records(main, path, records):
     actual = await links.evaluate_all("links => links.map(el => el.getAttribute('href'))")
     assert set(actual) == {path + "/" + key for key in records}
     for key, title in records.items():
-        link = main.locator(f'li a[href="{path}/{key}"]:visible')
+        link = links.and_(main.locator(f'a[href="{path}/{key}"]'))
         await expect(link).to_contain_text(title, use_inner_text=True)
     return links
 
@@ -260,7 +261,9 @@ async def open_record(page, main, base, product, chosen, records, phone, view):
     path = urlsplit(base).path
     links = await check_records(main, path, records)
     view["records"] = await links.count()
-    rows = main.locator("li:visible").filter(has=page.locator(f'a[href^="{path}/"]:not([href$="/new"])'))
+    rows = main.locator("li:not([data-step]):visible").filter(
+        has=page.locator(f'a[href^="{path}/"]:not([href$="/new"])')
+    )
     await expect(rows).to_have_count(len(records))
     # Includes the résumé row's export, duplicate and remove controls. Never invoke the latter two.
     actions = rows.locator('a[href]:visible,button:enabled:visible')
@@ -269,7 +272,12 @@ async def open_record(page, main, base, product, chosen, records, phone, view):
     await activate(page, target, phone)
     detail = await ready(page, base + "/" + chosen, view["locale"])
     if product == "tajrobe":
-        await expect(detail.get_by_text(records[chosen], exact=True)).to_be_visible()
+        # Cached lists can retain the same question in a hidden link during a Next transition.
+        question = detail.locator('p[dir="auto"]:visible').filter(
+            has_text=re.compile("^" + re.escape(records[chosen]) + "$")
+        )
+        await expect(question).to_have_count(1, timeout=15_000)
+        await expect(question).to_have_text(records[chosen], use_inner_text=True)
     else:
         await expect(detail.locator("h1:visible")).to_have_text(records[chosen], use_inner_text=True)
     await settle(page)
@@ -444,6 +452,24 @@ async def switch(page, web, entry, locale, phone, language_index):
     await expect(page).to_have_url(expected, timeout=18_000)
 
 
+async def diagnostic_counts(page, path, records):
+    """Return counts only. Never include a URL, a title or a text snippet."""
+    main = page.locator("main:visible")
+    return {
+        "mains": await main.count(),
+        "headings": await main.locator("h1:visible").count(),
+        "directory_links": await record_links(main, path).count(),
+        "advice_links": await main.locator(f'li[data-step] a[href^="{path}/"]:visible').count(),
+        "alerts": await main.locator('[role="alert"]:visible').count(),
+        "matching_text": sum([await main.get_by_text(text, exact=True).count() for text in records.values()]),
+        "visible_paragraphs": await main.locator('p[dir="auto"]:visible').count(),
+        "visible_matches": await main.locator('p[dir="auto"]:visible').evaluate_all(
+            "(nodes, titles) => nodes.filter(p => titles.includes(p.innerText.trim())).length",
+            list(records.values()),
+        ),
+    }
+
+
 async def device(browser, product, issuer, web, owner, records, unchanged, width):
     phone = width == 375
     order = ("fa", "en") if phone else ("en", "fa")
@@ -508,6 +534,13 @@ async def device(browser, product, issuer, web, owner, records, unchanged, width
                 language_index = await visit(page, product, web, records, unchanged, view)
                 assert callbacks == 1 and len(context.pages) == 1
                 assert not any(counters.values())
+            except Exception:
+                try:
+                    path = ("/en" if locale == "en" else "") + entry
+                    view["counts"] = await diagnostic_counts(page, path, records)
+                except Exception:
+                    view["counts_unavailable"] = True
+                raise
             finally:
                 view.update(counters)
                 receipt.checkpoint(product, view, view.get("step", "switch" if index else "list"))
