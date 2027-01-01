@@ -1333,5 +1333,43 @@
       "apps/web/src/components/forms/salary-wizard.tsx"
     ],
     "prettier": true
+  },
+  "shafaf-inputs": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/calc/calculators.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/calc/calculators.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "jooya-filters": {
+    "product": "jooya",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-navigation.test.tsx",
+      "apps/web/src/components/filter-bar.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ]
+  },
+  "masir-filters": {
+    "product": "masir",
+    "kind": "web",
+    "web": "masir-web",
+    "tests": [
+      "masir-web/src/components/filter-navigation.test.tsx",
+      "masir-web/src/components/forms.test.tsx"
+    ],
+    "source": [
+      "masir-web/src/components/filter-bar.tsx"
+    ]
   }
 }
