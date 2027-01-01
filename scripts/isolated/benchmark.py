@@ -280,11 +280,7 @@ async def intake(stack, recruiter, job_id, inputs, monkeypatch, report):
         "queued_seconds": round(queued - start, 3),
         "settled_seconds": round(settled - start, 3),
     }
-    if report["split"] == "development":
-        import shapes
-
-        report["structure"] = shapes.collect(labels, inputs, parsed, canonical)
-    return batches, extracted, received
+    return batches, extracted, received, parsed
 
 
 async def items(user, endpoint):
@@ -484,11 +480,18 @@ async def test_public_intake(stack, factory, monkeypatch):
         updated = settings.raise_for_status().json()
         require(not updated["auto_screen"] and not updated["auto_ack"], "offline_job")
         await stack.settle()
-        batches, extracted, received = await intake(stack, recruiter, job["id"], inputs, monkeypatch, report)
+        batches, extracted, received, parsed = await intake(
+            stack, recruiter, job["id"], inputs, monkeypatch, report
+        )
         report["fields"] = field_scores(labels, extracted)
         save(report, "verify_receipts")
         await verify(stack, recruiter, job["id"], batches, received, labels, expected, report)
         report["checks"] = gates(report)
+        if report["split"] == "development":
+            import shapes
+
+            save(report, "contact_layout")
+            report["structure"] = shapes.collect(labels, inputs, parsed, canonical)
         save(report, "measured")
     except Exception as error:
         record_failure(report, error)
