@@ -2011,5 +2011,17 @@
     "newComponentTests": [
       "apps/web/src/lib/public-preview.test.ts"
     ]
+  },
+  "core-schemas": {
+    "product": "resana-core",
+    "kind": "api",
+    "tests": [
+      "tests/unit/test_toolbox.py",
+      "tests/unit/test_career_lookup_tools.py",
+      "tests/unit/test_career_toolbox.py"
+    ],
+    "source": [
+      "src/resana_core/agents/toolbox.py"
+    ]
   }
 }

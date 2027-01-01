@@ -151,7 +151,30 @@ async def jaryan(proof, db, owner, other, url):
                     "/v1/me/saved", headers={"Authorization": "Bearer " + token}, json={"job_id": str(first)},
                 )
                 assert saved.status_code == 201 and saved.json()["job_id"] == str(first)
+            # The HTTP dependency commits after yielding to the handler. Our independent
+            # connection can still see the unchanged baseline when the 201 arrives.
+            started = asyncio.get_running_loop().time()
             prepared = await snapshot(db)
+            visibility = proof.row["save_visibility"] = {
+                "first_changed": sorted(t for t in baseline if prepared[t] != baseline[t]),
+                "rechecks": 0,
+            }
+            if prepared == baseline:
+                try:
+                    async with asyncio.timeout(2):
+                        while prepared == baseline:
+                            await asyncio.sleep(0.05)
+                            prepared = await snapshot(db)
+                            visibility["rechecks"] += 1
+                except TimeoutError:
+                    visibility["timeout"] = True
+            tables = sorted(t for t in baseline if prepared[t] != baseline[t])
+            visibility.update(
+                elapsed_ms=round((asyncio.get_running_loop().time() - started) * 1000),
+                changed=tables, unexpected=[t for t in tables if t != "saved_jobs"],
+                saved_count=len(prepared["saved_jobs"]),
+            )
+            proof.mark("signed-in-prerequisite")
             changed(baseline, prepared, "saved_jobs")
             record, = prepared["saved_jobs"]
             assert record["user_id"] == uid and record["job_id"] == first
