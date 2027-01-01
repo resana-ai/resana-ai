@@ -367,4 +367,8 @@ def collect(labels, inputs, prepared, canonical):
                             str(unicodedata.decimal(c)) for c in value)]
                         totals["pdf_groups"][key + " " + order + " " + "+".join(matches)] += 1
     reread_work(totals, labels, inputs, prepared, canonical)
+    if find_spec("kadr_intake.work_block") and find_spec("kadr_common.ocr_scan"):
+        from ocr_models import compare as compare_readers
+
+        totals["work_best"] = Counter(compare_readers(labels, inputs, prepared, canonical))
     return {k: dict(v.most_common(None if k.startswith("work_") else 24)) for k, v in totals.items()}
