@@ -218,6 +218,35 @@ def reread_work(totals, labels, inputs, prepared, canonical):
         work = canonical("work", getattr(field, "value", None))
         result = "missing" if work is None else "exact" if work == expected else "wrong"
         totals["work_reread"][tag + " " + result] += 1
+        lines = work_block._lines(page)
+        fields = {}
+        for key, names in (("role", reader._ROLES), ("company", reader._COMPANIES),
+                           ("dates", reader._PERIODS)):
+            values = [val for line in lines if (val := reader._labeled(line, names))]
+            if len(values) == 1:
+                fields[key] = (reader._period(values[0]) if key == "dates"
+                               else canonical("name", values[0]))
+        return fields
+
+    def agreement(reads, expected):
+        role, employer, start, end = expected[0]
+        for tag, modes in (("sparse", ("original", "full11")),
+                           ("full", ("original", "full6", "full11")),
+                           ("crop", ("original", "block6", "block11"))):
+            if not all(mode in reads for mode in modes):
+                continue
+            absent = []
+            wrong = []
+            for key, truth in (("role", role), ("company", employer), ("dates", (start, end))):
+                votes = Counter(reads[mode].get(key) for mode in modes)
+                choices = [value for value, count in votes.items() if value and count >= 2]
+                if not choices:
+                    absent.append(key)
+                elif choices != [truth]:
+                    wrong.append(key)
+            state = " wrong " + " ".join(wrong) if wrong else ""
+            gap = " missing " + " ".join(absent) if absent else ""
+            totals["work_repeated"][tag + (state + gap or " exact")] += 1
 
     started = time.monotonic()
     deadline = started + 73
@@ -236,7 +265,7 @@ def reread_work(totals, labels, inputs, prepared, canonical):
             continue
         totals["work_budget"]["scans"] += 1
         page = doc.pages[0]
-        describe("original", page, doc, expected)
+        reads = {"original": describe("original", page, doc, expected)}
         block = work_block.locate_work_block(page)
         try:
             with Image.open(io.BytesIO(inputs[path]), formats=["JPEG"]) as image:
@@ -261,12 +290,13 @@ def reread_work(totals, labels, inputs, prepared, canonical):
                 pixels = io.BytesIO()
                 region.save(pixels, format="PNG", compress_level=1)
                 fresh = image_resume._read(pixels.getvalue(), mode)
-                describe(tag, fresh, doc, expected)
+                reads[tag] = describe(tag, fresh, doc, expected)
                 if block and region is crop:
                     candidate = work_block._confirmed(fresh, block, "")
                     matches = candidate and canonical("work", [candidate[1]]) == expected
                     state = "exact" if matches else "wrong" if candidate else "rejected"
                     totals["work_confirmation"][tag + " " + state] += 1
+            agreement(reads, expected)
         except (ValueError, OSError, subprocess.SubprocessError):
             totals["work_budget"]["unreadable"] += 1
     totals["work_budget"]["elapsed_ms"] = round((time.monotonic() - started) * 1000)
@@ -284,7 +314,7 @@ def collect(labels, inputs, prepared, canonical):
         "pdf_groups", "pdf_work", "pdf_work_text", "pdf_work_labels", "pdf_work_dates",
         "work_visible", "work_placement", "work_reread", "work_confirmation",
         "work_year_direction", "work_budget",
-        "work_prefix", "work_year_changes", "work_glyphs",
+        "work_prefix", "work_year_changes", "work_glyphs", "work_repeated",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
