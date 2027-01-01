@@ -2,6 +2,7 @@
 
 import io
 import time
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -181,6 +182,132 @@ def _bands(totals, gray, band, expected, original, canonical, deadline):
     totals["work_bands"]["agreement " + " ".join(agreements)] += 1
 
 
+def _panel(gray, band):
+    """Separate sidebars before measuring row positions and line heights."""
+    left, top, right, bottom = band
+    height = bottom - top
+    y = max(0, top - 13 * height)
+    mask = gray.crop((0, y, gray.width, min(gray.height, bottom + 5 * height)))
+    mask = mask.point(lambda level: 255 if level < 125 else 0)
+    weights = mask.resize((1, mask.height), Image.Resampling.BOX).tobytes()
+    for a, b in glyphs._runs([int(v > 125) for v in weights]):
+        if b - a <= height // 4:
+            mask.paste(0, (0, a, mask.width, b))
+    groups = list(glyphs._runs(mask.getprojection()[0], max(12, height // 2)))
+    columns = [(a, b) for a, b in groups if a <= left + 3 and b >= right - 3]
+    if len(columns) != 1:
+        return []
+    start, end = columns[0]
+    if end - start < 5 * height:
+        return []
+    ink = mask.crop((start, 0, end, top - y))
+    rows = [(a, b) for a, b in glyphs._runs(ink.getprojection()[1], max(3, height // 5))
+            if 0.38 * height <= b - a <= 2.4 * height and b - a <= 120]
+    parts = []
+    for a, b in rows[-3:]:
+        box = ink.crop((0, a, ink.width, b)).getbbox()
+        if not box or not 35 <= box[2] - box[0] <= 1900:
+            return []
+        parts.append(gray.crop((start + box[0], y + a, start + box[2], y + b)))
+    return parts
+
+
+def _read_panel(parts, mode, variant, deadline):
+    if time.monotonic() >= deadline:
+        return []
+    rows = []
+    for part in parts:
+        if variant:
+            part = ImageOps.autocontrast(part)
+            size = round(part.width * 1.5), round(part.height * 1.5)
+            part = part.resize(size, Image.Resampling.LANCZOS)
+        rows.append(part)
+    width = max(row.width for row in rows) + 36
+    height = sum(row.height + 20 for row in rows) + 16
+    if width * height > 1600000:
+        return []
+    panel = Image.new("L", (width, height), 255)
+    top = 18
+    for row in rows:
+        panel.paste(row, (width - row.width - 18, top))
+        top += row.height + 20
+    pixels = io.BytesIO()
+    panel.save(pixels, format="PNG", compress_level=1)
+    text = work_block._lines(image_resume._read(pixels.getvalue(), mode))
+    return text if len(parts) != 1 or len(text) == 1 else []
+
+
+def _agreement(rows, names, canonical, allow_suffix):
+    explicit = Counter()
+    suffixes = Counter()
+    for lines in rows:
+        marked = []
+        possible = set()
+        for line in lines:
+            if line.count(":") != 1:
+                continue
+            value = _labeled(line, names)
+            if value:
+                marked.append(canonical("name", value))
+            elif allow_suffix and not _labeled(line, _ROLES | _COMPANIES | _PERIODS):
+                possible.add(canonical("name", line.partition(":")[2]))
+        if len(marked) == 1:
+            explicit[marked[0]] += 1
+        elif not marked:
+            suffixes.update(possible)
+    choices = [v for v, n in explicit.items() if v and n + suffixes[v] >= 2]
+    return choices[0] if len(choices) == 1 else None
+
+
+def columns(totals, gray, observation, expected, original, canonical, deadline):
+    """Compare bounded diagnostic readings independently of the timed product path."""
+    band, dates, strength = observation
+    values = work_block._lines(original)
+    original_dates = [_period(value) for line in values if (value := _labeled(line, _PERIODS))]
+    known = [date for date in original_dates if date]
+    if known == [dates]:
+        source = "confirmed"
+    elif known:
+        source = "conflict"
+    else:
+        source = "unclear"
+    totals["work_columns"][f"evidence {strength} {source}"] += 1
+    parts = _panel(gray, band)
+    if len(parts) < 2:
+        totals["work_columns"]["geometry_rejected"] += 1
+        return
+    panel = _read_panel(parts, "6", False, deadline)
+    sparse = _read_panel(parts, "11", True, deadline)
+    single = [_read_panel([part], "7", False, deadline) for part in parts[-2:]]
+    bigger = [_read_panel([part], "7", True, deadline) for part in parts[-2:]]
+    if time.monotonic() >= deadline:
+        totals["work_columns"]["cutoff"] += 1
+        return
+    totals["work_columns"]["measured"] += 1
+    original_rows = [values]
+    block_rows = [panel, sparse]
+    individual = [single[0] + single[1], bigger[0] + bigger[1]]
+    variants = {
+        "panel": original_rows + block_rows,
+        "single": original_rows + individual,
+        "four": original_rows + block_rows + [individual[0]],
+        "six": original_rows + block_rows + individual,
+    }
+    for tag, reads in variants.items():
+        for suffix in (False, True):
+            state = []
+            for truth, labels in zip(expected[0][:2], (_ROLES, _COMPANIES), strict=True):
+                result = _agreement(reads, labels, canonical, suffix)
+                state.append("exact" if result == truth else "wrong" if result else "missing")
+            category = " ".join(state)
+            if dates != expected[0][2:]:
+                category += " wrong_calendar"
+            variant = tag + ("_suffix" if suffix else "")
+            totals["work_columns"][variant + " " + category] += 1
+            if "missing" not in state:
+                totals["work_column_records"][f"{variant} {strength} {source} {category}"] += 1
+
+
 def measure(totals, gray, expected, original, canonical, deadline):
     """Count outcomes only. No recognized or expected strings leave this function."""
     if len(expected) != 1 or time.monotonic() >= deadline:
@@ -224,3 +351,6 @@ def measure(totals, gray, expected, original, canonical, deadline):
         a, b = next(iter(first[3])), next(iter(second[3]))
         if all(abs(x - y) <= 3 for x, y in zip(a, b, strict=True)):
             _bands(totals, gray, b, expected[0], original, canonical, deadline)
+            return b, next(iter(first[2])), "both"
+    elif len(first[2] | second[2]) == 1 and len(first[3] | second[3]) == 1:
+        return next(iter(first[3] | second[3])), next(iter(first[2] | second[2])), "single"

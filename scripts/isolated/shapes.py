@@ -167,7 +167,7 @@ def reread_work(totals, labels, inputs, prepared, canonical):
     from kadr_intake import work_block
 
     if find_spec("work_years"):
-        from work_years import measure
+        from work_years import columns, measure
     else:
         measure = None
 
@@ -250,6 +250,7 @@ def reread_work(totals, labels, inputs, prepared, canonical):
 
     started = time.monotonic()
     deadline = started + 73
+    column_seconds = 0
     for path, item in prepared.items():
         if not path.endswith(".jpg") or not hasattr(item, "document"):
             continue
@@ -273,7 +274,16 @@ def reread_work(totals, labels, inputs, prepared, canonical):
                     continue
                 gray = aligned_scan(image) or image.convert("L")
             if measure is not None:
-                measure(totals, gray, expected, page, canonical, deadline)
+                observed = measure(totals, gray, expected, page, canonical, deadline)
+                if observed and column_seconds < 30:
+                    begin = time.monotonic()
+                    try:
+                        columns(totals, gray, observed, expected, page, canonical,
+                                begin + 30 - column_seconds)
+                    finally:
+                        spent = time.monotonic() - begin
+                        column_seconds += spent
+                        deadline += spent
             frame = gray.point(lambda value: 255 if value < 120 else 0).getbbox()
             crop = work_block._crop(gray, block) if block else None
             if block:
@@ -299,7 +309,8 @@ def reread_work(totals, labels, inputs, prepared, canonical):
             agreement(reads, expected)
         except (ValueError, OSError, subprocess.SubprocessError):
             totals["work_budget"]["unreadable"] += 1
-    totals["work_budget"]["elapsed_ms"] = round((time.monotonic() - started) * 1000)
+    totals["work_budget"]["elapsed_ms"] = round((time.monotonic() - started - column_seconds) * 1000)
+    totals["work_columns"]["elapsed_ms"] = round(column_seconds * 1000)
 
 
 def collect(labels, inputs, prepared, canonical):
@@ -315,7 +326,7 @@ def collect(labels, inputs, prepared, canonical):
         "work_visible", "work_placement", "work_reread", "work_confirmation",
         "work_year_direction", "work_budget",
         "work_prefix", "work_year_changes", "work_glyphs", "work_repeated", "work_glyph_context",
-        "work_bands",
+        "work_bands", "work_columns", "work_column_records",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
