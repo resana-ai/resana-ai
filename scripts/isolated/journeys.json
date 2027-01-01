@@ -1134,5 +1134,94 @@
       "masir-web/src/i18n/messages/en.json",
       "masir-web/src/i18n/messages/fa.json"
     ]
+  },
+  "shafaf-month": {
+    "product": "shafaf",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_salary_month.py",
+      "apps/api/tests/integration/test_salary_currency.py",
+      "apps/api/tests/integration/test_salaries.py"
+    ],
+    "source": [
+      "apps/api/src/shafaf_api/services/salary.py"
+    ]
+  },
+  "shafaf-calendar": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/forms/pay-month.test.tsx",
+      "apps/web/src/components/forms/salary-wizard.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/forms/pay-parts.tsx",
+      "apps/web/src/components/forms/salary-wizard.tsx"
+    ],
+    "prettier": true
+  },
+  "shafaf-value": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/calc/calculators.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/calc/calculators.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "niroo-local": {
+    "product": "niroo",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_interview_dates.py",
+      "apps/api/tests/integration/test_owner_settings.py"
+    ],
+    "source": [
+      "apps/api/src/niroo_api/services/config.py"
+    ]
+  },
+  "niroo-drafts": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/tests/unit/pending-edits.test.tsx",
+      "apps/web/tests/unit/candidate-notes.test.tsx",
+      "apps/web/tests/unit/availability.test.tsx",
+      "apps/web/tests/unit/messages.test.ts"
+    ],
+    "source": [
+      "apps/web/src/components/ad-editor.tsx",
+      "apps/web/src/components/settings/templates-form.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "jaryan-alert": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/alert-resave.test.tsx",
+      "services/jaryan-web/src/components/find-and-follow.test.tsx",
+      "services/jaryan-web/src/components/filter-fields.test.tsx",
+      "services/jaryan-web/src/lib/jobs.test.ts",
+      "services/jaryan-web/src/lib/mutations.test.ts",
+      "services/jaryan-web/src/lib/product-actions.test.ts"
+    ],
+    "source": [
+      "services/jaryan-web/src/components/alert-form.tsx",
+      "services/jaryan-web/src/components/filter-fields.tsx",
+      "services/jaryan-web/src/lib/alerts.ts",
+      "services/jaryan-web/src/lib/jobs.ts",
+      "services/jaryan-web/src/app/[locale]/(public)/jobs/page.tsx"
+    ]
   }
 }
