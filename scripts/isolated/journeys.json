@@ -1522,5 +1522,48 @@
     ],
     "prettier": true,
     "timezone": "America/New_York"
+  },
+  "pazir-template": {
+    "product": "pazir",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_template_review_chain.py",
+      "apps/api/tests/local/test_admin_safety.py"
+    ],
+    "source": [
+      "apps/api/src/pazira_api/api/v1/_shared.py"
+    ]
+  },
+  "kadr-explicit": {
+    "product": "kadr",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_message_selection.py",
+      "apps/api/tests/integration/test_message_edges.py",
+      "apps/api/tests/integration/test_message_previews.py",
+      "apps/api/tests/integration/test_bulk_automation_stream.py",
+      "apps/api/tests/integration/test_interviews_offers_messages.py",
+      "apps/api/tests/integration/test_contact_review.py",
+      "apps/api/tests/integration/test_automations.py"
+    ],
+    "source": [
+      "apps/api/src/kadr_api/services/messaging.py"
+    ]
+  },
+  "jaryan-planning": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/lib/planning-times.test.ts",
+      "services/jaryan-web/src/lib/mutations.test.ts",
+      "services/jaryan-web/src/lib/product-actions.test.ts",
+      "services/jaryan-web/src/components/tracker-resave.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/lib/mutations.ts",
+      "services/jaryan-web/src/i18n/messages/en.json",
+      "services/jaryan-web/src/i18n/messages/fa.json"
+    ]
   }
 }
