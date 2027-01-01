@@ -739,7 +739,8 @@
     "tests": [
       "apps/web/src/lib/mutations.test.ts",
       "apps/web/src/components/hours-roundtrip.test.tsx",
-      "apps/web/src/components/availability.test.tsx"
+      "apps/web/src/components/availability.test.tsx",
+      "apps/web/src/components/availability-inputs.test.tsx"
     ],
     "source": [
       "apps/web/src/lib/mutations.ts",
@@ -778,6 +779,39 @@
     ],
     "source": [
       "apps/web/src/lib/mutations.ts"
+    ]
+  },
+  "ahanroba-bulk": {
+    "product": "ahanroba",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_bulk_selection.py"
+    ],
+    "source": [
+      "apps/api/src/ahanroba_api/schemas/talent.py",
+      "apps/api/src/ahanroba_api/campaigns/service.py"
+    ]
+  },
+  "ahanroba-draft": {
+    "product": "ahanroba",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/features/missions/new-mission.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/features/missions/new-mission.tsx"
+    ],
+    "prettier": true
+  },
+  "fori-copies": {
+    "product": "fori",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_requisitions.py"
+    ],
+    "source": [
+      "apps/api/src/fori_api/services/requisitions.py"
     ]
   }
 }

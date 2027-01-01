@@ -198,6 +198,9 @@ def quality(src, case):
             steps.append(("mypy-tests", src, [
                 ".venv/bin/mypy", "--explicit-package-bases", *case["tests"],
             ]))
+        elif case.get("product") == "tajrobe":
+            # Match namespace imports from the api, worker and test roots below.
+            steps.append(("mypy", src, [".venv/bin/mypy", "--explicit-package-bases", *paths]))
         elif case.get("product") == "resana-core" and case.get("browser"):
             # Core's Playwright tests import their peers as top-level modules.
             # Give mypy their import names too, avoiding a second integration.* copy.
