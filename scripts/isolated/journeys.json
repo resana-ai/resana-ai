@@ -2415,5 +2415,41 @@
       "apps/web/src/features/pools/pool-detail.tsx"
     ],
     "prettier": true
+  },
+  "fori-picker": {
+    "product": "fori",
+    "kind": "web",
+    "web": "apps/manager",
+    "tests": [
+      "apps/manager/src/components/record-picker.test.tsx"
+    ],
+    "source": [
+      "apps/manager/src/components/record-picker.tsx"
+    ],
+    "prettier": true
+  },
+  "moaref-picker": {
+    "product": "moaref",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/record-picker.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/record-picker.tsx"
+    ],
+    "prettier": true
+  },
+  "pazir-daily": {
+    "product": "pazir",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/daily-actions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/daily-actions.tsx"
+    ],
+    "prettier": true
   }
 }
