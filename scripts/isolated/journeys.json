@@ -330,5 +330,31 @@
       "apps/web/src/i18n/messages/en.json",
       "apps/web/src/i18n/messages/fa.json"
     ]
+  },
+  "ahanroba-alerts": {
+    "product": "ahanroba",
+    "kind": "api",
+    "tests": [
+      "apps/search/tests/test_saved_matches.py",
+      "apps/search/tests/test_filters.py"
+    ],
+    "source": [
+      "apps/search/src/ahanroba_search/service.py"
+    ]
+  },
+  "ahanroba-forms": {
+    "product": "ahanroba",
+    "kind": "web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/features/search/search-page.test.tsx",
+      "apps/web/src/messages/messages.test.ts"
+    ],
+    "source": [
+      "apps/web/src/features/search/search-page.tsx",
+      "apps/web/src/features/search/saved-searches.tsx",
+      "apps/web/src/messages/en/search.json",
+      "apps/web/src/messages/fa/search.json"
+    ]
   }
 }
