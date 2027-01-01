@@ -442,11 +442,11 @@ def exercise(product, case, directory, row, pnpm):
         row["contracts"] = {vendor: guides.digest(src / vendor)}
         if previous != row["contracts"][vendor]:
             row["generated"] = {vendor: previous}
+    if case.get("generate"):
+        inbox_contracts(src, case, row, pnpm)
     if case.get("toolsCore"):
         from generate_tools import generate_tools
         generate_tools(product, src, case, row)
-    if case.get("generate"):
-        inbox_contracts(src, case, row, pnpm)
     if any(guides.digest(src / name) != digest for name, digest in hashes.items()):
         raise ValueError("The test run changed submitted files")
     before = row.get("before")

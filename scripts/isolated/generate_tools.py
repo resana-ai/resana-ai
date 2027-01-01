@@ -144,6 +144,9 @@ def run(folder, *command):
 def generate_tools(product, src, case, row):
     """Call after API tests and quality, with case['toolsCore'] pinned by stage.py."""
     require_sandbox()
+    if product == "ahanroba" and case.get("generate") == "inbox":
+        from generate_catalog import generate_catalog
+        return generate_catalog(product, src, case, row, run)
     revision = case["toolsCore"]
     if not (
         product in WEB and case["kind"] == "api" and case.get("product", product) == product

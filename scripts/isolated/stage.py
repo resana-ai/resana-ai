@@ -126,7 +126,7 @@ def journeys(pairs):
         raise ValueError("Specify one to ten journeys as repo=main or repo=commit")
     cases = json.loads((SOURCE / "journeys.json").read_bytes())
     scripts("journeys")
-    for file in ("guides.py", "theme.py", "refine.py", "generate_tools.py"):
+    for file in ("guides.py", "theme.py", "refine.py", "generate_tools.py", "generate_catalog.py"):
         shutil.copyfile(SOURCE / file, JOB / file)
     selected = {}
     core = None
@@ -154,7 +154,7 @@ def journeys(pairs):
                     or any(f["status"] not in {"added", "modified"} for f in commit["files"])):
                 raise ValueError(f"Recheck reviewed application and regression paths for {repo}")
             record.update(revision=target, changed=sorted(names))
-        if key in {"masir-quiet", "jooya-letter", "jaryan-schema"}:
+        if key in {"masir-quiet", "jooya-letter", "jaryan-schema", "ahanroba-confirm"}:
             core = core or pin("resana-core")
             record["toolsCore"] = core
         print(repo, record["base"], record["revision"])
@@ -170,7 +170,8 @@ def workflow_revisions(task, pairs, revisions):
         "shared-nav": {"vaght-preview"},
         "applicant-nav": {"kadr-routing"},
         "career-model": {"jaryan-schema", "core-refine", "jooya-letter", "masir-quiet",
-                         "core-schemas", "core-refine+core-schemas"},
+                         "core-schemas", "core-refine+core-schemas",
+                         "core-refine+core-schemas+core-reminders"},
     }
     allowed = assignments[task]
     cases = json.loads((SOURCE / "journeys.json").read_bytes())

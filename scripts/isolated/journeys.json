@@ -2023,5 +2023,17 @@
     "source": [
       "src/resana_core/agents/toolbox.py"
     ]
+  },
+  "core-reminders": {
+    "product": "resana-core",
+    "kind": "api",
+    "tests": [
+      "tests/unit/test_reminder_receipt.py",
+      "tests/unit/test_career_discovery.py"
+    ],
+    "source": [
+      "src/resana_core/agents/receipts.py",
+      "src/resana_core/agents/runtime.py"
+    ]
   }
 }
