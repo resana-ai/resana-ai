@@ -82,7 +82,7 @@ def database(product):
             }
             if product == "jaryan":
                 urls["JARYAN_TEST_DATABASE_URL"] = urls["TEST_DISPOSABLE_POSTGRES"]
-            if product == "tajrobe":
+            if product in {"tajrobe", "masir"}:
                 urls["TEST_DATABASE_URL"] = urls["TEST_DISPOSABLE_POSTGRES"]
             if product == "niroo":
                 urls["NIROO_TEST_PG_ADMIN"] = f"postgresql+asyncpg://{host}/postgres"
@@ -223,6 +223,9 @@ def quality(src, case):
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / p) for p in paths_for_check)}
         if label == "mypy" and case.get("product") == "jaryan":
             roots = ("services/jaryan-api", "tests/support", "libs/jaryan-common")
+            env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / path) for path in roots)}
+        if label == "mypy" and case.get("product") == "masir":
+            roots = ("masir-api", "masir-api/src", "masir-planner/src")
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / path) for path in roots)}
         if label == "mypy" and case.get("product") == "kadr":
             env = {**os.environ, "MYPYPATH": str(src / "apps/api/tests/integration")}

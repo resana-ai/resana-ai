@@ -1371,5 +1371,45 @@
     "source": [
       "masir-web/src/components/filter-bar.tsx"
     ]
+  },
+  "masir-pace": {
+    "product": "masir",
+    "kind": "web",
+    "web": "masir-web",
+    "tests": [
+      "masir-web/src/components/pace-day.test.tsx",
+      "masir-web/src/components/goal-schedule.test.tsx",
+      "masir-web/src/lib/pace.test.ts"
+    ],
+    "source": [
+      "masir-web/src/lib/pace.ts"
+    ]
+  },
+  "masir-day": {
+    "product": "masir",
+    "kind": "api",
+    "tests": [
+      "masir-api/tests/integration/test_goal_day.py",
+      "masir-api/tests/integration/test_own_choices.py"
+    ],
+    "source": [
+      "masir-api/src/masir_api/utils/jalali.py",
+      "masir-api/src/masir_api/models/goal.py",
+      "masir-api/src/masir_api/schemas/goal.py",
+      "masir-api/src/masir_api/services/goal_service.py"
+    ]
+  },
+  "vaght-mail": {
+    "product": "vaght",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_link_destinations.py",
+      "apps/api/tests/integration/test_guest_links.py",
+      "apps/api/tests/integration/test_every_tool.py",
+      "apps/api/tests/unit/test_link_invite.py"
+    ],
+    "source": [
+      "apps/api/src/vaght_api/api/v1/bookings.py"
+    ]
   }
 }

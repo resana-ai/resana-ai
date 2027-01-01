@@ -48,7 +48,11 @@ def _batch(tiles, totals):
 def _measure(gray, text, totals):
     hits = []
     for cutoff in (120, 155, 180, 90, 200):
-        hit = years._find(gray, cutoff)
+        try:
+            hit = years._find(gray, cutoff)
+        except getattr(years, "_InconclusiveMaskError", ArithmeticError):
+            totals["ambiguous mask"] += 1
+            return
         if hit:
             hits.append(hit)
         if len(hits) == 2:
