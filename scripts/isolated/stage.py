@@ -236,6 +236,7 @@ def main():
             scripts("guides")
             if task == "screens":
                 scripts("screens")
+                shutil.copyfile(SOURCE / "reader_checks.py", JOB / "reader_checks.py")
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(PRODUCTS, pool.map(pin, PRODUCTS), strict=True))
         preview(revisions, previews)

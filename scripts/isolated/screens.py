@@ -1,5 +1,6 @@
 """Exercise the public checkout manuals in Chromium and export only guide screenshots."""
 
+from base64 import b64encode
 import gzip
 import json
 import re
@@ -282,6 +283,52 @@ def pack(images):
     return sha256(target.read_bytes()).hexdigest()
 
 
+def visual_changes(browser, images):
+    """Decode both screenshots in Chromium and report changed bounds for review."""
+    result = {}
+    with closing(browser.new_context(service_workers="block")) as context:
+        page = context.new_page()
+        for path, png in sorted(images.items()):
+            previous = (WORKSPACE / path).read_bytes()
+            if previous == png:
+                continue
+            result[path] = page.evaluate(
+                """async sources => {
+                  const pair = await Promise.all(sources.map(async src => {
+                    const image = new Image();
+                    image.src = 'data:image/png;base64,' + src;
+                    await image.decode();
+                    const {naturalWidth:w, naturalHeight:h} = image;
+                    const canvas = new OffscreenCanvas(w, h);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(image, 0, 0);
+                    return {w, h, rgba:ctx.getImageData(0, 0, w, h).data};
+                  }));
+                  const [a, b] = pair;
+                  const sizes = pair.map(p => [p.w, p.h]);
+                  if (a.w !== b.w || a.h !== b.h) return {sizes};
+                  let pixels = 0, max = 0, left = a.w, top = a.h, right = -1, bottom = -1;
+                  for (let pos = 0; pos < a.rgba.length; pos += 4) {
+                    let delta = 0;
+                    for (let c = pos; c < pos + 4; c++) {
+                      delta = Math.max(delta, Math.abs(a.rgba[c] - b.rgba[c]));
+                    }
+                    if (!delta) continue;
+                    const index = pos / 4, x = index % a.w, y = Math.floor(index / a.w);
+                    pixels++;
+                    max = Math.max(max, delta);
+                    left = Math.min(left, x);
+                    top = Math.min(top, y);
+                    right = Math.max(right, x);
+                    bottom = Math.max(bottom, y);
+                  }
+                  return {sizes, pixels, max, bounds:pixels ? [left, top, right, bottom] : null};
+                }""",
+                [b64encode(item).decode("ascii") for item in (previous, png)],
+            )
+    return result
+
+
 def inventories(folders, images):
     """Prepare the exact candidate for visual review, leaving approved hashes alone."""
     for path, png in images.items():
@@ -321,6 +368,13 @@ def main():
                         check(browser, origin, folder, source, lang, images)
                     print(f"{folder} verified en/fa")
                     report["verified"].append(folder)
+                report["checking"] = "visual review"
+                report["pixel_changes"] = visual_changes(browser, images)
+                report["checking"] = "reader interactions"
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                from reader_checks import assess
+
+                assess(browser, origin, folders, report)
         del report["checking"]
         assert len(images) == len({sha256(png).digest() for png in images.values()}) == 36
         # Flag candidates for visual review. Publication and updating the
