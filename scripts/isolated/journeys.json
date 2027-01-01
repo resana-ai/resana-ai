@@ -641,5 +641,49 @@
       "apps/web/src/i18n/messages/en.json",
       "apps/web/src/i18n/messages/fa.json"
     ]
+  },
+  "tik-language": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/wallet/saved-locale.test.ts"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/wallet/actions.ts"
+    ],
+    "prettier": true
+  },
+  "vaght-language": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/app/saved-locale.test.ts"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/app/event-types/actions.ts",
+      "apps/web/src/app/[locale]/app/onboarding/actions.ts",
+      "apps/web/src/app/[locale]/app/onboarding/page.tsx",
+      "apps/web/src/app/[locale]/app/page.tsx"
+    ],
+    "prettier": true
+  },
+  "sohbat-language": {
+    "product": "sohbat",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(site)/workflow-actions.test.ts",
+      "apps/web/src/app/[locale]/(site)/workflow-forms.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/actions.ts",
+      "apps/web/src/app/[locale]/(site)/practice/actions.ts",
+      "apps/web/src/app/[locale]/(site)/org/kits/actions.ts",
+      "apps/web/src/app/[locale]/(site)/org/live/actions.ts",
+      "apps/web/src/app/[locale]/(site)/org/interviews/actions.ts"
+    ],
+    "prettier": true
   }
 }
