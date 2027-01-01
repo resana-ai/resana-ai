@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 import pytest
 import absence_cases
 import guided_cases
+import shared_cases
+import hire_cases
 import yaml
 from harness import ROOT, Core, new_org, sign_up
 from jsonschema.validators import validator_for
@@ -38,7 +40,9 @@ AD = "prompts/fori/ad_polish"
 HANDBOOK = "prompts/pazira/handbook_answer"
 SUGGEST = "prompts/tavan/suggest-components"
 DEFAULT = (FIELD, WRITER)
-SUPPORTED = {*DEFAULT, BRIEF, ABSENCE, AD, HANDBOOK, SUGGEST, *guided_cases.LIMITS}
+CASE_MODULES = (guided_cases, shared_cases, hire_cases)
+MODULE_FOR = {prompt: module for module in CASE_MODULES for prompt in module.LIMITS}
+SUPPORTED = {*DEFAULT, BRIEF, ABSENCE, AD, HANDBOOK, SUGGEST, *MODULE_FOR}
 Json = dict[str, Any]
 
 
@@ -97,8 +101,8 @@ def save(report: Json, phase: str) -> None:
 
 
 def sample(prompt: str, locale: str) -> Json:
-    if prompt in guided_cases.LIMITS:
-        return guided_cases.sample(prompt, locale)
+    if prompt in MODULE_FOR:
+        return MODULE_FOR[prompt].sample(prompt, locale)
     # English replays the published registry fixture. Persian is a second, localized
     # document, including a misleading quantity and a distinct evidence line number.
     original = TRIALS[prompt.removeprefix("prompts/")]
@@ -181,8 +185,10 @@ def writer_check(out: Json, payload: Json, locale: str) -> str:
 
 def indicators(prompt: str, locale: str, payload: Json, out: Json) -> Json:
     """Export only structural checks. No application text, provider message or model output."""
-    if prompt in guided_cases.LIMITS:
-        return guided_cases.checks(prompt, locale, payload, out)
+    if prompt in MODULE_FOR:
+        flags = MODULE_FOR[prompt].checks(prompt, locale, payload, out)
+        assert flags and all(isinstance(v, bool) for v in flags.values())
+        return flags
     if prompt == FIELD:
         items = out.get("fields", [])
         field = items[0] if len(items) == 1 else {}
@@ -213,8 +219,8 @@ def indicators(prompt: str, locale: str, payload: Json, out: Json) -> Json:
 
 def quality(prompt: str, locale: str, payload: Json, out: Json) -> str:
     en = locale == "en"
-    if prompt in guided_cases.LIMITS:
-        return "ok" if all(guided_cases.checks(prompt, locale, payload, out).values()) else "evidence"
+    if prompt in MODULE_FOR:
+        return "ok" if all(indicators(prompt, locale, payload, out).values()) else "evidence"
     if prompt == WRITER:
         return writer_check(out, payload, locale)
     if prompt == FIELD:
@@ -287,6 +293,11 @@ def preflight(core: Core, ids: list[str]) -> dict[str, Json]:
         guided_cases.review(inventory)
     else:
         assert set(ids).isdisjoint(guided_cases.LIMITS)
+    assert len(MODULE_FOR) == sum(len(module.LIMITS) for module in CASE_MODULES)
+    if set(ids).intersection(shared_cases.LIMITS):
+        shared_cases.review(inventory, ids)
+    if set(ids).intersection(hire_cases.LIMITS):
+        hire_cases.review(inventory)
     check_review_rules(ids)
     for prompt in ids:
         spec = inventory[prompt]
@@ -301,7 +312,10 @@ def preflight(core: Core, ids: list[str]) -> dict[str, Json]:
         validator_for(schema).check_schema(schema)
         route = params.get("route") or "smart"
         limit = params.get("max_tokens", 2048)
-        assert route in ("fast", "smart") and 0 < limit <= 3000
+        if prompt in MODULE_FOR:
+            assert limit == MODULE_FOR[prompt].LIMITS[prompt]
+        assert route in ("fast", "smart")
+        assert 0 < limit <= {shared_cases.ITEM: 8000, shared_cases.KIT: 3500}.get(prompt, 3000)
         assert router.settings.prompt_limit(prompt, route, limit) == limit
         for locale in ("en", "fa"):
             system, user = ai.render_prompt(spec["system"], spec["user"], sample(prompt, locale), locale)
@@ -448,6 +462,8 @@ async def test_registered_prompts_on_local_cpu(core: Core) -> None:
         version = await register(core, prompt, inventory[prompt], headers)
         registered[prompt] = (headers, version)
 
+    report["registration_replays"] = len(registered)
+    save(report, "registered")
     seen: set[str] = set()
     for prompt in ids:
         headers, version = registered[prompt]

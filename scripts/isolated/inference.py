@@ -14,6 +14,8 @@ from urllib.request import ProxyHandler, build_opener
 from xml.etree import ElementTree
 
 import guides
+import shared_cases
+import hire_cases
 from journeys import database
 from registry import CORE, ROOT, assemble, inputs
 
@@ -30,6 +32,8 @@ ASSETS = {
     ),
 }
 CASES = {
+    **shared_cases.GROUPS,
+    **hire_cases.GROUPS,
     "kadr": ["kadr/field_reader", "kadr/job_writer"],
     "absence": ["ahanroba/ooo_date_extractor"],
     "hire": ["kadr/job_brief", "ahanroba/ooo_date_extractor", "fori/ad_polish"],
@@ -134,7 +138,8 @@ def main():
         target = "tests/integration/test_core_inference.py"
         shutil.copyfile(guides.JOB / "core_inference.py", CORE / target)
         shutil.copyfile(guides.JOB / "absence_cases.py", CORE / "tests/integration/absence_cases.py")
-        shutil.copyfile(guides.JOB / "guided_cases.py", CORE / "tests/integration/guided_cases.py")
+        for helper in ("guided_cases.py", "shared_cases.py", "hire_cases.py"):
+            shutil.copyfile(guides.JOB / helper, CORE / "tests/integration" / helper)
         shutil.copyfile(guides.JOB / "registry_fixtures.py", CORE / "tests/integration/registry_fixtures.py")
         xml = ROOT / "trial.xml"
         with server(result, save), database("resana-core") as urls:
@@ -165,11 +170,13 @@ def main():
         assert result["counted_requests"] == [expected]
         assert trial["passed"] and trial["requested"] == trial["verified"] == expected
         assert trial["input_tokens"] > 0 and trial["output_tokens"] > 0
-        if suite == "guided":
+        assert trial["registration_replays"] == len(names)
+        if suite != "absence":
             assert [(row["prompt"], row["locale"]) for row in trial["cases"]] == [
                 (name, lang) for name in names for lang in ("en", "fa")
             ]
             assert all(row["passed"] and row["metered"] and row["schema"] for row in trial["cases"])
+        if suite == "guided":
             assert [row["locale"] for row in trial["playbooks"]] == ["en", "fa"]
             assert all(row["passed"] and row["metered"] and row["playbook"] == "pipeline_snapshot"
                        and row["reads"] == row["priorities"] == 2 for row in trial["playbooks"])
