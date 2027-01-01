@@ -1105,5 +1105,19 @@
       "services/jaryan-web/src/lib/mutations.ts",
       "services/jaryan-web/src/app/[locale]/(app)/tracker/[id]/page.tsx"
     ]
+  },
+  "fori-short": {
+    "product": "fori",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_short_days.py",
+      "apps/api/tests/local/test_copy_branch_rules.py",
+      "apps/api/tests/unit/test_domain_time.py"
+    ],
+    "source": [
+      "apps/api/src/fori_api/domain/shifts.py",
+      "apps/api/src/fori_api/services/scheduling.py",
+      "apps/api/src/fori_api/api/v1/branches.py"
+    ]
   }
 }
