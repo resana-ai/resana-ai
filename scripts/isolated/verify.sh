@@ -18,7 +18,7 @@ print(json.dumps(receipt))
 PY
 case "$1" in
   runtime) exit 0 ;;
-  guides|screens|packages|intake|theme|benchmark|journeys|registry|career|public|hire-nav|shared-nav|talent-nav)
+  guides|screens|packages|intake|theme|benchmark|journeys|registry|career|public|hire-nav|shared-nav|talent-nav|hire-panels|shared-panels|team-nav)
     export DEBIAN_FRONTEND=noninteractive
     sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
     echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80retry
@@ -43,6 +43,9 @@ case "$1" in
   shared-nav) bash job/shared_nav.sh ;;
   hire-nav) bash job/hire-nav/run.sh ;;
   talent-nav) bash job/talent_nav/run.sh ;;
+  hire-panels) bash job/hire_panels/run.sh ;;
+  shared-panels) bash job/shared_panels/run.sh ;;
+  team-nav) bash job/team_nav/run.sh ;;
   career)
     directory=$(mktemp -d /work/career.XXXXXXXX)
     trap 'rm -rf -- "$directory"' EXIT
