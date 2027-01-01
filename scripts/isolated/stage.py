@@ -80,9 +80,44 @@ def packages(pairs):
         shutil.copyfile(ROOT / "assets/marks" / file, marks / file)
 
 
+def preview(revisions, pairs):
+    """Limit candidate commits to manual inputs one revision above public main."""
+    used = set()
+    for pair in pairs:
+        repo, _, sha = pair.partition("=")
+        if repo not in revisions or repo in used or not re.fullmatch(r"[0-9a-f]{40}", sha):
+            raise ValueError("Expected one full guide revision per product")
+        raw = subprocess.check_output(
+            ["gh", "api", f"repos/resana-ai/{repo}/commits/{sha}"], timeout=45
+        )
+        commit = json.loads(raw)
+        parents = [p["sha"] for p in commit["parents"]]
+        if commit["sha"] != sha or parents != [revisions[repo]]:
+            raise ValueError(f"The preview for {repo} must be based directly on current main")
+        files = commit["files"]
+        if not 1 <= len(files) <= 72:
+            raise ValueError("Unexpected number of changed manual inputs")
+        for item in files:
+            name = item["filename"]
+            common = name == ".github/scripts/check_readmes.py"
+            manual = repo == "resana-core" and re.fullmatch(
+                r"scripts/(?:(?:guides|examples|manual-notes)/[a-z-]+[.]json|"
+                r"manual-art[.]js|fieldbook[.]yaml|product-guides[.]yaml|"
+                r"reader-openings[.]json|repository_guides[.]py)|tests/unit/test_repository_guides[.]py",
+                name,
+            )
+            if item["status"] != "modified" or not (manual or common):
+                raise ValueError(f"Expected edits to existing guide inputs only for {repo}")
+        used.add(repo)
+        revisions[repo] = sha
+
+
 def main():
     task = os.environ["TASK"]
     pairs = os.environ.get("RELEASES", "").split()
+    previews = os.environ.get("PREVIEWS", "").split()
+    if previews and task not in {"screens", "guides"}:
+        raise ValueError("Guide revisions only apply to guides or screens")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")
     if len(PRODUCTS) != 18 or not all(re.fullmatch(r"[a-z][a-z0-9-]*", n) for n in PRODUCTS):
@@ -98,6 +133,7 @@ def main():
             scripts("screens")
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(PRODUCTS, pool.map(pin, PRODUCTS), strict=True))
+        preview(revisions, previews)
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
     elif task != "runtime":

@@ -9,6 +9,10 @@ on:
         options: [runtime, packages, guides, screens]
         default: runtime
         required: true
+      previews:
+        description: Optional public repo=commit pairs for guide sources based on main
+        type: string
+        required: false
       releases:
         description: Space-separated repo=vX.Y.Z pairs for packages only (one to six)
         type: string
@@ -44,6 +48,7 @@ jobs:
       - name: Prepare public inputs
         env:
           GH_TOKEN: ${{ github.token }}
+          PREVIEWS: ${{ inputs.previews }}
           RELEASES: ${{ inputs.releases }}
           GIT_TERMINAL_PROMPT: "0"
         run: python scripts/isolated/stage.py

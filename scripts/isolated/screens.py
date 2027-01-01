@@ -3,6 +3,8 @@
 import gzip
 import json
 import re
+import subprocess
+import sys
 import tarfile
 import threading
 from contextlib import closing, contextmanager
@@ -280,6 +282,30 @@ def pack(images):
     return sha256(target.read_bytes()).hexdigest()
 
 
+def inventories(folders, images):
+    """Prepare the exact candidate for visual review, leaving approved hashes alone."""
+    for path, png in images.items():
+        destination = WORKSPACE / path
+        if destination.resolve() != destination or not destination.is_file():
+            raise ValueError("Expected an existing guide screenshot")
+        destination.write_bytes(png)
+    result = {}
+    for folder in folders:
+        repo = WORKSPACE / folder
+        target = OUTPUT / f"{folder}-inventory.json"
+        subprocess.run(
+            [
+                sys.executable, "-I", ".github/scripts/check_readmes.py", ".",
+                "--front-page", "--inventory", target,
+            ],
+            cwd=repo, check=True,
+        )
+        before = json.loads((repo / ".github/readme-images.json").read_bytes())
+        after = json.loads(target.read_bytes())
+        result[folder] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    return result
+
+
 def main():
     report = {"ok": False, "verified": [], "languages": ["en", "fa"], "images": 0}
     images = {}
@@ -303,6 +329,7 @@ def main():
             path for path, png in sorted(images.items())
             if (WORKSPACE / path).read_bytes() != png
         ]
+        report["needs_review"] = inventories(folders, images)
         report.update(ok=True, images=len(images), sha256=pack(images))
     except Exception as exc:
         if "checking" in report:
