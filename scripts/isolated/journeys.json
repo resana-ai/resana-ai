@@ -2148,5 +2148,30 @@
       "apps/portal/src/app/[locale]/c/[token]/notices/[noticeId]/page.tsx"
     ],
     "prettier": true
+  },
+  "tik-period": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/portal",
+    "tests": [
+      "apps/portal/src/components/employment-period.test.tsx"
+    ],
+    "source": [
+      "apps/portal/src/app/[locale]/c/actions.ts"
+    ],
+    "prettier": true
+  },
+  "fori-delivery": {
+    "product": "fori",
+    "kind": "web",
+    "web": "apps/apply",
+    "tests": [
+      "apps/apply/src/i18n/delivery.test.ts"
+    ],
+    "source": [
+      "apps/apply/src/i18n/messages/en.json",
+      "apps/apply/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
   }
 }
