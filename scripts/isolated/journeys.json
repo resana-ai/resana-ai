@@ -1707,5 +1707,38 @@
     "source": [
       "apps/api/src/pazira_api/api/v1/_shared.py"
     ]
+  },
+  "separ-filters": {
+    "product": "separ",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-bar.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ]
+  },
+  "vitrin-filters": {
+    "product": "vitrin",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-bar.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ]
+  },
+  "tajrobe-filters": {
+    "product": "tajrobe",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/filter-bar.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/filter-bar.tsx"
+    ]
   }
 }
