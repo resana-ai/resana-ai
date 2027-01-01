@@ -17,6 +17,7 @@ from sqlalchemy.engine import make_url
 from resana_core.registry import expand, load_file
 
 from flows import prepare
+from paired import clarify, mixed_tracker, quiet_hours
 from progress import mark
 from views import inspect_pages
 from product_build import web_site
@@ -170,13 +171,22 @@ async def test_signed_career(core):
                 PRODUCT, core.base_url, WEB, API, basic_env(), process, ready
             ):
                 await inspect_pages(core, db, owner, other, records, WEB)
+            if PRODUCT == "jaryan":
+                await mixed_tracker(core, db, owner, records)
+            if PRODUCT == "masir":
+                await quiet_hours(core, db, owner, API)
+            # The only completed conversations so far must be the two browser
+            # playbooks. Every directly dispatched request must be cancelled.
+            controlled = {"jaryan": 11, "masir": 6, "jooya": 6}[PRODUCT]
+            totals = text("select status, count(*) from platform.agent_runs group by status")
+            async with core.rt.sessionmaker() as session:
+                assert dict((await session.execute(totals)).all()) == {"cancelled": controlled, "succeeded": 2}
+            await clarify(core, db, owner)
             mark("unchanged")
             async with core.rt.sessionmaker() as session:
                 for table in ("market_applications", "grants", "ai_calls"):
                     assert not await session.scalar(text(f"select count(*) from platform.{table}"))
                 assert not await session.scalar(text("select count(*) from platform.approvals where status='pending'"))
-                runs = await session.execute(text("select status, count(*) from platform.agent_runs group by status"))
-                counts = dict(runs.all())
-                assert counts.get("succeeded") == 2 and set(counts) == {"cancelled", "succeeded"}
+                assert dict((await session.execute(totals)).all()) == {"cancelled": controlled, "succeeded": 4}
             assert not core.rt.ai.router.configured
             mark("cleanup", passed="unchanged")

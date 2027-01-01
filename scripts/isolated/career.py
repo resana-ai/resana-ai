@@ -12,6 +12,11 @@ import time
 import guides
 
 REPOS = ("resana-core", "jaryan", "masir", "jooya")
+PAIRED = {
+    "jaryan": ("mixed-tracker", "date-column"),
+    "masir": ("quiet-hours",),
+    "jooya": ("dismiss", "recover"),
+}
 RESULT = guides.OUT / "career.json"
 ROOT = Path("/work/src")
 
@@ -45,8 +50,10 @@ def main():
             and all(item.get("passed") is True
                     and item.get("zero_model_requests_confirmed") is True
                     and item.get("phase") == "complete"
-                    and all(all(check + "-" + lang in item["verified"] for check in ("filters", "detail"))
-                            for lang in ("en", "fa")) for item in products.values())
+                    and all(check + "-" + lang in item["verified"]
+                            for check in ("playbook", "filters", "detail", "clarification", *PAIRED[product])
+                            for lang in ("en", "fa"))
+                    for product, item in products.items())
         )
         report.update(
             passed=complete, revisions=revisions,

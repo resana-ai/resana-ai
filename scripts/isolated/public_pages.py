@@ -12,6 +12,24 @@ ENGLISH = {"niroo", "kadr", "ahanroba"}
 ENTRY = {"kadr": "/signin", "ahanroba": "/login"}
 REFERENCE = "/reference/index.html"
 STATIONS = ("handbook", "workflows", "api")
+LABELS = {
+    "en": (("Feature guides",), ("AI workflows",), ("API reference",)),
+    "fa": (("راهنمای امکانات",), ("کارهای دستیار",), ("مستندات API", "راهنمای API")),
+}
+# The public hero previews these links. Some lead into signed-in workspaces.
+HERO_PATHS = {
+    "jaryan": ("/sources", "/jobs", "/jobs?sort=date_desc", "/tracker"),
+    "jooya": ("/opportunities", "/today", "/approvals", "/applications"),
+    "masir": ("/roles", "/skills", "/goals", "/week"),
+    "separ": ("/cases", "/questions", "/calculators", "/lawyers"),
+    "shafaf": ("/salaries", "/calculator", "/companies"),
+    "sohbat": ("/practice", "/practice/progress", "/org/live"),
+    "tajrobe": ("/mentors#mentor-search", "/mentors#mentor-results", "/office-hours", "/sessions"),
+    "tavan": ("/tests", "/me/badges", "/me/progress"),
+    "tik": ("/requests/new", "/wallet", "/verify"),
+    "vaght": ("/app", "/app/calendars", "/app/availability"),
+    "vitrin": ("/facts", "/resumes", "/tailor", "/page"),
+}
 NAVIGATION_MS = 18_000
 
 
@@ -94,7 +112,8 @@ def destination(page, origin, row, section, link, phone):
     lang, counts = row["locale"], row["counts"]
     target = f"{origin}{REFERENCE}?lang={lang}&section={section}"
     require(link.evaluate("node => node.href") == target, "reference_target")
-    counts[section + "_requests"] = counts[section + "_responses"] = 0
+    counts.setdefault(section + "_requests", 0)
+    counts.setdefault(section + "_responses", 0)
 
     def requested(request):
         if request.is_navigation_request() and request.url == target:
@@ -217,7 +236,135 @@ def menu(page, origin, row, native, phone):
     row["steps"].append("menu_handbook")
 
 
-def illustrations(page, origin, row, native, phone):
+def guide_pair(hub, lang, index):
+    section = STATIONS[index]
+    pin = hub.locator("a[data-pin]").nth(index)
+    caption = hub.locator("ol a[href]").nth(index)
+    href = f"{REFERENCE}?lang={lang}&section={section}"
+    require(pin.get_attribute("data-pin") == section, "guide_order")
+    require(pin.get_attribute("href") == caption.get_attribute("href") == href, "guide_pair")
+    # Some editions number the marker in its accessible name. The words must
+    # still agree with the caption, including the localized section name.
+    number = ("۱۲۳" if lang == "fa" else "123")[index]
+    name = (pin.get_attribute("aria-label") or "").strip()
+    words = name.removeprefix(number + " · ")
+    require(words in LABELS[lang][index] and words in caption.inner_text(), "guide_label")
+    expect(pin).to_have_accessible_name(name)
+    expect(caption).to_have_accessible_name(words)
+    return pin, caption
+
+
+def resource_routes(page, origin, row, phone):
+    """Make a fresh real visit for each remaining pin and for each text alternative."""
+    counts, lang = row["counts"], row["locale"]
+    for text_only in (False, True):
+        for index, section in enumerate(STATIONS):
+            if section == "workflows" and not text_only:
+                continue  # Already followed with the ordinary forward Tab sequence.
+            step = ("caption_" if text_only else "illustrated_") + section
+            row["step"] = step + "_return"
+            response = page.goto(origin + row["path"])
+            require(response is not None and response.status == 200, "landing_response")
+            expect(page.locator("html")).to_have_attribute("lang", lang)
+            hub = page.locator("#resource-map")
+            hub.scroll_into_view_if_needed()
+            scene(hub)
+            row["step"] = step + "_pair"
+            pin, caption = guide_pair(hub, lang, index)
+            if text_only:
+                # The controls painted above the SVG are also unavailable.
+                stage = hub.locator(".iso-stage")
+                stage.evaluate("node => node.style.setProperty('visibility','hidden','important')")
+                expect(hub.locator("a[data-pin]:visible")).to_have_count(0)
+            link = caption if text_only else pin
+            row["step"] = step + "_focus"
+            layout(page)
+            expect(link).to_be_visible()
+            if not phone:
+                group = hub.locator("ol a[href]" if text_only else "a[data-pin]")
+                tab_to(page, group.first)
+                for position in range(1, index + 1):
+                    page.keyboard.press("Tab")
+                    expect(group.nth(position)).to_be_focused()
+                if index:
+                    page.keyboard.press("Shift+Tab")
+                    expect(group.nth(index - 1)).to_be_focused()
+                    page.keyboard.press("Tab")
+                expect(link).to_be_focused()
+                expect(caption).to_have_attribute("data-active", "true")
+                expect(hub.locator('ol a[data-active="true"]')).to_have_count(1)
+                if not text_only:
+                    expect(pin).to_have_attribute("data-near", "true")
+            link.scroll_into_view_if_needed()
+            fits(link, hit=True)
+            row["route"] = step
+            destination(page, origin, row, section, link, phone)
+            row.pop("route")
+            row["steps"].append(step)
+            counts["caption_visits" if text_only else "pin_visits"] += 1
+
+
+def hero_choices(page, hero, product):
+    if product in HIRE:
+        # Hire presents the same selection as a text button with a description.
+        container = hero.locator("xpath=ancestor::*[.//button[@aria-pressed and not(@data-pin)]//strong][1]")
+        return container.locator("button[aria-pressed]:not([data-pin]):has(strong):visible")
+    return page.locator('.iso-figure[data-size="hero"] figcaption .iso-routes a[href]:visible')
+
+
+def hero_alternatives(page, origin, row, product, phone, hero, pins, choices):
+    counts = row["counts"]
+    row["step"] = "hero_text_only"
+    scene(hero)
+    # Keep the geometry fixed and the selected state observable while testing
+    # the controls below the drawing. Do not synthesize clicks or focus.
+    svg = hero.locator("svg.iso-scene[data-live]")
+    svg.evaluate("node => node.style.setProperty('visibility','hidden','important')")
+    expect(svg).to_be_hidden()
+    counts["hero_text"] = 0
+    for index in range(counts["hero_controls"]):
+        pin, choice = pins.nth(index), choices.nth(index)
+        row["step"] = "hero_text_target"
+        choice.scroll_into_view_if_needed()
+        fits(choice, hit=True)
+        if not phone:
+            tab_to(page, choice)
+            expect(choice).to_be_focused()
+            fits(choice, hit=True)
+        if product in HIRE:
+            # The drawing finished on the last step. Each text button should
+            # now change that selection, including when the labels are shorter.
+            title = choice.locator("strong").inner_text().strip()
+            require(bool(title), "hero_title")
+            expect(choice).to_have_accessible_name(re.compile(re.escape(title)))
+            expect(choice).to_have_attribute("aria-pressed", "false")
+            if phone:
+                choice.tap()
+            else:
+                page.keyboard.press("Enter")
+            expect(pin).to_have_attribute("aria-pressed", "true")
+            expect(choice).to_have_attribute("aria-pressed", "true")
+        else:
+            # Verify actual actionability and the complete target, including
+            # filters and fragments, without opening a private route.
+            label = (pin.get_attribute("aria-label") or "").strip()
+            require(bool(label) and label in choice.inner_text(), "hero_label")
+            expect(choice).to_have_accessible_name(label)
+            prefix = "/en" if row["locale"] == "en" else ""
+            target = origin + prefix + HERO_PATHS[product][index]
+            require(choice.evaluate("node => node.href") == target, "hero_target")
+            if phone:
+                choice.tap(trial=True)
+            else:
+                expect(choice.locator("xpath=..")).to_have_attribute("data-active", "true")
+        counts["hero_text"] += 1
+    svg.evaluate("node => node.style.removeProperty('visibility')")
+    expect(svg).to_be_visible()
+    row["steps"].append("hero_text")
+
+
+def illustrations(page, origin, row, product, phone):
+    native = product in HIRE
     lang, counts = row["locale"], row["counts"]
     row["step"] = "hero_live"
     hero = page.locator(
@@ -229,6 +376,10 @@ def illustrations(page, origin, row, native, phone):
     pins = hero.locator("button[aria-pressed]:visible")
     counts["hero_controls"] = pins.count()
     require(counts["hero_controls"] >= 3, "missing_hero_controls")
+    choices = hero_choices(page, hero, product)
+    require(choices.count() == pins.count(), "hero_alternatives")
+    if not native:
+        require(len(HERO_PATHS[product]) == pins.count(), "hero_paths")
     fits(pins)
     if not phone:
         row["step"] = "hero_tab"
@@ -236,6 +387,7 @@ def illustrations(page, origin, row, native, phone):
     for index in range(counts["hero_controls"]):
         row["step"] = "hero_select"
         pin = pins.nth(index)
+        expect(pin).to_have_accessible_name(re.compile(r"\S"))
         if phone:
             pin.tap()
         else:
@@ -246,8 +398,13 @@ def illustrations(page, origin, row, native, phone):
             page.keyboard.press("Enter")
         expect(pin).to_have_attribute("aria-pressed", "true")
         expect(hero.locator('button[aria-pressed="true"]')).to_have_count(1)
+        if native:
+            expect(choices.nth(index)).to_have_attribute("aria-pressed", "true")
+        else:
+            expect(choices.nth(index).locator("xpath=..")).to_have_attribute("data-active", "true")
         counts["hero_selected"] = index + 1
     row["steps"].append("hero_selection")
+    hero_alternatives(page, origin, row, product, phone, hero, pins, choices)
 
     row["step"] = "guide_live"
     hub = page.locator("#resource-map")
@@ -259,12 +416,10 @@ def illustrations(page, origin, row, native, phone):
     require(links.count() == targets.count() == len(STATIONS), "guide_count")
     fits(links)
     fits(targets)
-    for index, section in enumerate(STATIONS):
-        pin, link = targets.nth(index), links.nth(index)
-        href = f"{REFERENCE}?lang={lang}&section={section}"
-        require(pin.get_attribute("data-pin") == section, "guide_order")
-        require(pin.get_attribute("href") == link.get_attribute("href") == href, "guide_pair")
-        require(bool(pin.get_attribute("aria-label") and link.inner_text().strip()), "guide_label")
+    expect(hub.locator(".iso-stage a[href]:visible")).to_have_count(len(STATIONS))
+    expect(page.locator(".iso-stage a[href]:visible")).to_have_count(len(STATIONS))
+    for index in range(len(STATIONS)):
+        guide_pair(hub, lang, index)
     layout(page)
     row["steps"].append("guide_pairs")
     workflow = targets.nth(1)
@@ -277,6 +432,9 @@ def illustrations(page, origin, row, native, phone):
         fits(workflow, hit=True)
     destination(page, origin, row, "workflows", workflow, phone)
     row["steps"].append("illustrated_workflows")
+    counts["pin_visits"], counts["caption_visits"] = 1, 0
+    resource_routes(page, origin, row, phone)
+    require(counts["pin_visits"] == counts["caption_visits"] == len(STATIONS), "station_visits")
 
 
 def visit(context, origin, product, row, phone):
@@ -332,7 +490,7 @@ def visit(context, origin, product, row, phone):
         if attempt == 0:
             menu(page, origin, row, product in HIRE, phone)
         else:
-            illustrations(page, origin, row, product in HIRE, phone)
+            illustrations(page, origin, row, product, phone)
     require(counts["page_errors"] == 0, "page_error")
 
 

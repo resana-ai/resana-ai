@@ -122,7 +122,7 @@ def exercise(product, urls):
     row["zero_model_requests_confirmed"] = clean
     if not success:
         row["locations"] = re.findall(
-            r"\b(?:test_career|flows|views|product_build|product_pages|progress|actions|conftest|harness)[.]py:[0-9]+\b", raw,
+            r"\b(?:test_career|flows|views|product_build|product_pages|progress|actions|paired|conftest|harness)[.]py:[0-9]+\b", raw,
         )[-4:]
     write(data)
     return success

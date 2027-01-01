@@ -12,6 +12,7 @@ STAGES = (
     "library", "profile", "opportunities", "applications", "draft-request", "draft-record",
     "decline-draft", "browser", "select", "launch",
     "playbook", "render", "filters", "date-column", "web", "detail",
+    "clarification", "mixed-tracker", "quiet-hours", "dismiss", "recover",
     "unchanged", "cleanup", "complete",
 )
 

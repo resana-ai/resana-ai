@@ -11,6 +11,7 @@ from harness import authorize
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from actions import PRODUCT, action, changed, snapshot
+from paired import recover_opening
 from progress import failure, mark
 
 STUDIO = "Mosaic Sample Works"
@@ -194,6 +195,11 @@ async def applications(core, db, owner, api):
                 json.dumps({"title": title, "description": "Editing a monthly journal."}),
                 " ".join(part.replace(" ", "").casefold() for part in (title, STUDIO)))
         mark("applications", passed="opportunities")
+        # Keep the first opening untouched. The second should still be usable
+        # as a draft after being dismissed and explicitly restored.
+        target, = [key for key, title in feed.items() if title == ROLES[1]]
+        await recover_opening(core, db, owner, target, feed[target])
+        mark("applications")
         expected = {}
         for key, title in feed.items():
             cancel = title == ROLES[0]
