@@ -29,7 +29,7 @@ for file in \
   apps/api/tests/integration/test_identity_evidence.py \
   packages/py-common/src/kadr_common/ocr_scan.py \
   apps/intake/src/kadr_intake/image_{resume,contacts}.py \
-  apps/intake/src/kadr_intake/{handler,work_block}.py \
+  apps/intake/src/kadr_intake/{handler,work_block,printed_years}.py \
   apps/api/src/kadr_api/api/internal.py \
   apps/intake/tests/test_{work_forms,work_block,scan_reading,scan_period,scan_identity}.py; do
   if [[ -f "$file" ]]; then checked+=("$file"); fi

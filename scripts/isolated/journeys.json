@@ -446,5 +446,15 @@
       "apps/api/src/kadr_api/services/rediscovery.py",
       "apps/api/src/kadr_api/api/v1/messages.py"
     ]
+  },
+  "core-dates": {
+    "product": "resana-core",
+    "kind": "api",
+    "source": [
+      "src/resana_core/web/static/studio-rich.js"
+    ],
+    "tests": [
+      "tests/integration/test_talent_search_counts.py"
+    ]
   }
 }

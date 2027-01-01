@@ -11,7 +11,7 @@ from harness import authorize
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from actions import PRODUCT, action, changed, snapshot
-from progress import mark
+from progress import failure, mark
 
 STUDIO = "Mosaic Sample Works"
 ROLES = ("Layout Designer", "Data Editor")
@@ -160,7 +160,7 @@ async def library(core, db, owner, other):
 
 
 async def applications(core, db, owner, api):
-    mark("opportunities")
+    mark("profile")
     scopes = ("openid profile email jooya.settings:read jooya.settings:write "
               "jooya.opportunities:read jooya.applications:read jooya.applications:write "
               "jooya.approvals:read jooya.approvals:write")
@@ -172,9 +172,13 @@ async def applications(core, db, owner, api):
         profile = await person.post("seekers/onboard", json={
             "target_roles": list(ROLES), "skills": ["Editing"], "primary_channel": "web",
         })
-        assert profile.status_code == 201 and profile.json()["user_id"] == owner.user_id
+        if profile.status_code != 201:
+            failure("http-status", http_status=profile.status_code)
+            raise AssertionError("profile creation failed")
+        assert profile.json()["user_id"] == owner.user_id
         assert profile.json()["autonomy_level"] == "act_with_approval"
         seeker = UUID(profile.json()["id"])
+        mark("opportunities", passed="profile")
         # No delivery address, application URL or outside platform ID exists.
         feed = {uuid4(): title for title in ROLES}
         for key, title in feed.items():
@@ -196,18 +200,27 @@ async def applications(core, db, owner, api):
             lang = "en" if cancel else "fa"
             instruction = (f"Prepare a draft for {title} for me to review. Do not send." if cancel
                            else f"فقط پیش‌نویس درخواست {title} را برای بررسی آماده کن. ارسال نکن.")
+            mark("draft-request", locale=lang)
             await action(core, db, owner, lang, instruction, "prepare_application", {"opportunity_id": str(key)})
+            mark("draft-record", locale=lang, passed="draft-request")
             state = await snapshot(db)
             package, = [r for r in state["application_packages"] if r["opportunity_id"] == key]
             submission, = [r for r in state["application_submissions"] if r["package_id"] == package["id"]]
             card, = [r for r in state["approval_cards"] if r["submission_id"] == submission["id"]]
             assert package["seeker_id"] == submission["seeker_id"] == card["seeker_id"] == seeker
             assert submission["status"] == "draft" and card["decision"] == "pending" and package["cover_letter"]
+            mark("draft-record", locale=lang, passed="draft-record")
             if cancel:
+                mark("decline-draft", locale=lang)
                 declined = await person.post(f"approvals/{card['id']}/decision", json={"decision": "rejected"})
-                assert declined.status_code == 200 and declined.json()["status"] == "cancelled"
+                if declined.status_code != 200:
+                    failure("http-status", http_status=declined.status_code)
+                    raise AssertionError("decline failed")
+                assert declined.json()["status"] == "cancelled"
+                mark("decline-draft", locale=lang, passed="decline-draft")
             expected[str(submission["id"])] = "cancelled" if cancel else "draft"
 
+    mark("applications")
     final = await snapshot(db)
     assert {str(r["id"]): r["status"] for r in final["application_submissions"]} == expected
     assert sorted(r["decision"] for r in final["approval_cards"]) == ["pending", "rejected"]

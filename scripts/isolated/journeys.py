@@ -207,7 +207,7 @@ def quality(src, case):
         if result.returncode:
             # The command checks source only. Surface diagnostics without test data or variables.
             print(label, root.name)
-            for line in result.stdout.splitlines()[:25]:
+            for line in result.stdout.splitlines()[:55]:
                 if re.search(r"(error TS\d+|would reformat|:[0-9]+:[0-9]+: |error: |[eo]rror  )", line, re.I):
                     print(line[:215])
     if case.get("product") == "shafaf" and "apps/web/scripts/messages.py" in paths:

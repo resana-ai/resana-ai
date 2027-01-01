@@ -2,10 +2,12 @@
 
 import os
 
+import asyncpg
 from sqlalchemy import select
 
 from resana_core.agents.runtime import AgentWorker
 from resana_core.models import AgentRun, AgentToolCall
+from progress import failure
 
 PRODUCT = os.environ["CAREER_PRODUCT"]
 AGENT = "resana.talent_copilot"
@@ -30,8 +32,17 @@ TABLES = {
 
 async def snapshot(db):
     rows = {}
+    # Every Jooya table above has a UUID primary key. Its second column can
+    # be plain JSON (hunt_criteria.target_roles), which PostgreSQL cannot sort.
+    order = "id" if PRODUCT == "jooya" else "1, 2"
     for table in TABLES[PRODUCT]:
-        rows[table.split(".")[-1]] = await db.fetch(f"select * from {table} order by 1, 2")
+        try:
+            rows[table.split(".")[-1]] = await db.fetch(f"select * from {table} order by {order}")
+        except asyncpg.PostgresError as exc:
+            failure({
+                "42883": "snapshot-order", "42P01": "snapshot-schema", "42703": "snapshot-schema",
+            }.get(exc.sqlstate, "snapshot-database"))
+            raise
     if PRODUCT == "jooya":
         for row in rows["application_submissions"]:
             assert row["channel"] == "assisted"
@@ -102,7 +113,12 @@ async def action(core, db, user, lang, instruction, name, args, *, decision=None
     if decision:
         await decide(worker, user, rid, result, tool, args, decision, db, before)
         result = await dispatch()
-    assert result.status == ("rejected" if decision == "reject" else "ok")
+    if result.status != ("rejected" if decision == "reject" else "ok"):
+        failure({
+            "denied": "tool-denied", "error": "tool-error",
+            "pending_approval": "tool-pending", "rejected": "tool-rejected",
+        }.get(result.status, "tool-unexpected"))
+        raise AssertionError("unexpected tool outcome")
     after = await snapshot(db)
     if decision == "reject" or spec.tool_class == "read":
         assert after == before

@@ -1,10 +1,18 @@
 """Post-score evaluation of calendar evidence in the public development images."""
 
 import time
+from pathlib import Path
 
-from kadr_common.text import to_ascii_digits
+from kadr_common.text import clean_fa, to_ascii_digits
 from kadr_intake import image_contacts as glyphs
-from kadr_intake.resume_fields import _period
+from kadr_intake.resume_fields import _COMPANIES, _PERIODS, _ROLES, _labeled, _period
+
+
+FONT_DIR = Path("/usr/share/fonts/truetype")
+ARABIC_FONTS = tuple(
+    path for family in ("NotoSansArabic", "NotoNaskhArabic", "NotoKufiArabic")
+    if (path := FONT_DIR / "noto" / (family + "-Regular.ttf")).is_file()
+)
 
 
 def _groups(row):
@@ -83,7 +91,8 @@ def _read_page(gray, cutoff, deadline):
                 if time.monotonic() >= deadline:
                     return None
                 models = list(glyphs._alphabets(chars))
-                for font in glyphs._SYSTEM_FONTS:
+                fonts = glyphs._SYSTEM_FONTS + (() if chars.isascii() else ARABIC_FONTS)
+                for font in fonts:
                     models.extend(glyphs._scaled_digits(font, chars, height))
                 for model in models:
                     found = _read(tiles, height, model)
@@ -127,3 +136,11 @@ def measure(totals, gray, expected, original, canonical, deadline):
             evidence = "repeated" if first[index] == second[index] else "single"
             result = evidence + (" exact" if (start, end) in union else " wrong")
         totals["work_glyphs"][f"{anchored} {tag} {result}"] += 1
+    rows = [clean_fa(line) for line in original.splitlines() if line.strip()]
+    labels = []
+    for key, names in (("role", _ROLES), ("company", _COMPANIES), ("years", _PERIODS)):
+        if any(_labeled(row, names) for row in rows):
+            labels.append(key)
+    years = ("present" if start in text and end in text else "incomplete")
+    repeat = ("exact" if first[2] == second[2] == {(start, end)} else "unconfirmed")
+    totals["work_glyph_context"][f"{anchored} dates_{years} {repeat} " + " ".join(labels)] += 1
