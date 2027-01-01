@@ -155,6 +155,10 @@ def generate_tools(product, src, case, row):
         and re.fullmatch("[0-9a-f]{40}", case["revision"])
     ):
         raise ValueError("Unexpected journey source or reference pin")
+    if product == "jaryan" and case["base"] == case["revision"]:
+        row["step"] = "product-contracts"
+        run(src, ".venv/bin/python", "scripts/write-contracts.py", "--check")
+        row["contractsCurrent"] = True
     row.update(step="tool-discovery", toolsCore=revision)
     output = src.parent / "references"
     output.mkdir()
