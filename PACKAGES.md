@@ -18,7 +18,7 @@ Choose the product you want to run. Each row links to the release, its signed fi
 | <img src="assets/marks/moaref.png" width="24" alt="" align="absmiddle"> [Moaref](#moaref) | [v0.1.3](https://github.com/resana-ai/moaref/releases/tag/v0.1.3) | [3 images](https://github.com/resana-ai/moaref/releases/download/v0.1.3/images.json) | [Helm archive](https://github.com/resana-ai/moaref/releases/download/v0.1.3/moaref-0.1.3.tgz) | [`70586eabc`](https://github.com/resana-ai/moaref/commit/70586eabce9fbc8c029bfd1da6f4ed6480a0b18c) |
 | <img src="assets/marks/tik.png" width="24" alt="" align="absmiddle"> [Tik](#tik) | [v0.1.6](https://github.com/resana-ai/tik/releases/tag/v0.1.6) | [4 images](https://github.com/resana-ai/tik/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/tik/releases/download/v0.1.6/tik-0.1.6.tgz) | [`2bd66ae8e`](https://github.com/resana-ai/tik/commit/2bd66ae8e6516e0afdd0c7f52f0e6b9a80d501e7) |
 | <img src="assets/marks/sohbat.png" width="24" alt="" align="absmiddle"> [Sohbat](#sohbat) | [v0.1.7](https://github.com/resana-ai/sohbat/releases/tag/v0.1.7) | [5 images](https://github.com/resana-ai/sohbat/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/sohbat/releases/download/v0.1.7/sohbat-0.1.7.tgz) | [`fc712825d`](https://github.com/resana-ai/sohbat/commit/fc712825d20b6db526f86f4cd6bad944c2175eb7) |
-| <img src="assets/marks/vaght.png" width="24" alt="" align="absmiddle"> [Vaght](#vaght) | [v0.1.6](https://github.com/resana-ai/vaght/releases/tag/v0.1.6) | [3 images](https://github.com/resana-ai/vaght/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/vaght/releases/download/v0.1.6/vaght-0.1.6.tgz) | [`379a0fe21`](https://github.com/resana-ai/vaght/commit/379a0fe21971bf1f451599f0ebdfa08162a1aa42) |
+| <img src="assets/marks/vaght.png" width="24" alt="" align="absmiddle"> [Vaght](#vaght) | [v0.1.7](https://github.com/resana-ai/vaght/releases/tag/v0.1.7) | [3 images](https://github.com/resana-ai/vaght/releases/download/v0.1.7/images.json) | [Helm archive](https://github.com/resana-ai/vaght/releases/download/v0.1.7/vaght-0.1.7.tgz) | [`9edafd79b`](https://github.com/resana-ai/vaght/commit/9edafd79b919a1fbd7b0b5862c5b0d253a19fc68) |
 | <img src="assets/marks/jaryan.png" width="24" alt="" align="absmiddle"> [Jaryan](#jaryan) | [v0.1.6](https://github.com/resana-ai/jaryan/releases/tag/v0.1.6) | [6 images](https://github.com/resana-ai/jaryan/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/jaryan/releases/download/v0.1.6/jaryan-0.1.6.tgz) | [`f034cb337`](https://github.com/resana-ai/jaryan/commit/f034cb337f5d2854c9de432b1876117c6936443f) |
 | <img src="assets/marks/jooya.png" width="24" alt="" align="absmiddle"> [Jooya](#jooya) | [v1.0.5](https://github.com/resana-ai/jooya/releases/tag/v1.0.5) | [6 images](https://github.com/resana-ai/jooya/releases/download/v1.0.5/images.json) | [Helm archive](https://github.com/resana-ai/jooya/releases/download/v1.0.5/jooya-1.0.5.tgz) | [`ea40f5afd`](https://github.com/resana-ai/jooya/commit/ea40f5afd707cafc25ebf92b8eaa9a259bcc088a) |
 | <img src="assets/marks/vitrin.png" width="24" alt="" align="absmiddle"> [Vitrin](#vitrin) | [v0.1.6](https://github.com/resana-ai/vitrin/releases/tag/v0.1.6) | [2 images](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/images.json) | [Helm archive](https://github.com/resana-ai/vitrin/releases/download/v0.1.6/vitrin-0.1.6.tgz) | [`1b0f43ced`](https://github.com/resana-ai/vitrin/commit/1b0f43cedb15022902eff17a1bb2d3e2482bdc54) |
@@ -114,14 +114,14 @@ Shared · [Release v0.1.7](https://github.com/resana-ai/sohbat/releases/tag/v0.1
 
 ### Vaght
 
-Shared · [Release v0.1.6](https://github.com/resana-ai/vaght/releases/tag/v0.1.6) · [Images](https://github.com/resana-ai/vaght/releases/download/v0.1.6/images.json) · [Chart pin](https://github.com/resana-ai/vaght/releases/download/v0.1.6/chart-oci.txt) · [Checksums](https://github.com/resana-ai/vaght/releases/download/v0.1.6/checksums.sha256) · [Signature](https://github.com/resana-ai/vaght/releases/download/v0.1.6/checksums.sigstore.json)
+Shared · [Release v0.1.7](https://github.com/resana-ai/vaght/releases/tag/v0.1.7) · [Images](https://github.com/resana-ai/vaght/releases/download/v0.1.7/images.json) · [Chart pin](https://github.com/resana-ai/vaght/releases/download/v0.1.7/chart-oci.txt) · [Checksums](https://github.com/resana-ai/vaght/releases/download/v0.1.7/checksums.sha256) · [Signature](https://github.com/resana-ai/vaght/releases/download/v0.1.7/checksums.sigstore.json)
 
 | Component | GHCR repository | Digest prefix |
 | --- | --- | --- |
-| api | `ghcr.io/resana-ai/vaght/api` | `89470c4cd9f1c649` |
-| sync | `ghcr.io/resana-ai/vaght/sync` | `c23ecd598923e575` |
-| web | `ghcr.io/resana-ai/vaght/web` | `7347936f4cc7603a` |
-| Helm chart | `ghcr.io/resana-ai/charts/vaght` | `077ec52236e1995a` |
+| api | `ghcr.io/resana-ai/vaght/api` | `aa56099bb7bec888` |
+| sync | `ghcr.io/resana-ai/vaght/sync` | `2623adf873411934` |
+| web | `ghcr.io/resana-ai/vaght/web` | `5887d1035c6c0ef3` |
+| Helm chart | `ghcr.io/resana-ai/charts/vaght` | `39273db2591a306c` |
 
 ### Jaryan
 
