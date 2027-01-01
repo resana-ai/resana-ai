@@ -1955,5 +1955,15 @@
       "apps/api/src/ahanroba_api/services/inbox.py"
     ],
     "generate": "inbox"
+  },
+  "masir-quiet": {
+    "product": "masir",
+    "kind": "api",
+    "tests": [
+      "masir-api/tests/integration/test_agent_actions.py"
+    ],
+    "source": [
+      "masir-api/src/masir_api/mcp/actions.py"
+    ]
   }
 }
