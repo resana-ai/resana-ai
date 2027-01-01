@@ -146,7 +146,17 @@ def check_shared_menus():
         for product in ("shafaf", "sohbat", "tavan", "tik", "vaght"):
             repo = ROOT / (product + "-temp")
             menu = repo / "apps/web/src/components/feature-chapters.ts"
-            lock = yaml.safe_load((repo / "pnpm-lock.yaml").read_bytes())
+            # pnpm can prepend a separate package-manager lock. The workspace
+            # is the one document that actually pins the root formatter.
+            with (repo / "pnpm-lock.yaml").open("rb") as stream:
+                locks = [
+                    doc for doc in yaml.safe_load_all(stream)
+                    if isinstance(doc, dict)
+                    and "prettier" in doc.get("importers", {}).get(".", {}).get("devDependencies", {})
+                ]
+            if len(locks) != 1:
+                raise ValueError(f"Expected one workspace Prettier pin for {product}")
+            lock = locks[0]
             version = lock["importers"]["."]["devDependencies"]["prettier"]["version"]
             if not re.fullmatch(r"3[.][0-9]+[.][0-9]+", version):
                 raise ValueError("Expected a stable Prettier 3 release")
