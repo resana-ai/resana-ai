@@ -101,10 +101,27 @@ def preview(revisions, pairs, *, prompts=False):
             name = item["filename"]
             if prompts:
                 permitted = {
-                    "kadr": {f"prompts/kadr/{p}/prompt.yaml" for p in ("job_writer", "field_reader", "job_brief")},
+                    "kadr": {f"prompts/kadr/{p}/prompt.yaml" for p in (
+                        "job_writer", "field_reader", "job_brief", "field_writer", "earlier_match", "inclusive_check",
+                        "report_writer", "automation_writer", "evidence_extractor", "debrief_summary", "channel_adapter",
+                        "message_drafter", "rejection_drafter", "criteria_suggester",
+                    )},
                     "ahanroba": {"prompts/ahanroba/ooo_date_extractor.yaml", "prompts/ahanroba/reply_classifier.yaml"},
-                    "tik": {"prompts/tik/match-employer-name.json"},
-                    "sohbat": {"prompts/sohbat/kit.lint_fairness.v1.json"},
+                    "tik": {f"prompts/tik/{p}.json" for p in (
+                        "match-employer-name", "redact-sensitive", "explain-discrepancy", "summarize-references",
+                    )},
+                    "sohbat": {f"prompts/sohbat/{p}.v1.json" for p in (
+                        "kit.lint_fairness", "conductor.select_probe", "copilot.summary", "kit.draft_from_jd",
+                        "copilot.scorecard_draft", "evaluator.score_competency", "evaluator.practice_feedback",
+                        "practice.job_template",
+                    )},
+                    "shafaf": {f"prompts/shafaf/{p}.yaml" for p in (
+                        "extract-ad-salary", "moderate-response", "moderate-review", "normalize-role",
+                        "anonymize-rewrite", "summarize-company",
+                    )},
+                    "tavan": {f"apps/api/src/tavan_api/prompts/{p}.yaml" for p in (
+                        "bias-lint", "draft-item", "grade-essay", "suggest-components",
+                    )},
                 }
                 if item["status"] != "modified" or name not in permitted.get(repo, ()):
                     raise ValueError("The inference preview only accepts selected registered prompt files")
