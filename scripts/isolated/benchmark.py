@@ -280,6 +280,10 @@ async def intake(stack, recruiter, job_id, inputs, monkeypatch, report):
         "queued_seconds": round(queued - start, 3),
         "settled_seconds": round(settled - start, 3),
     }
+    if report["split"] == "development":
+        import shapes
+
+        report["structure"] = shapes.collect(labels, inputs, parsed, canonical)
     return batches, extracted, received
 
 
