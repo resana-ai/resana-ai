@@ -1803,5 +1803,25 @@
       "apps/web/src/i18n/source/assessments.mjs"
     ],
     "prettier": true
+  },
+  "sohbat-rooms": {
+    "product": "sohbat",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_practice_resume.py",
+      "apps/api/tests/integration/test_room_modes.py",
+      "apps/api/tests/integration/test_bank_lifecycle.py",
+      "apps/api/tests/integration/test_practice_flow.py",
+      "apps/api/tests/integration/test_interview_rules.py",
+      "apps/api/tests/integration/test_events_and_jobs.py"
+    ],
+    "source": [
+      "apps/api/src/sohbat_api/services/invites.py",
+      "apps/api/src/sohbat_api/services/practice.py",
+      "apps/api/src/sohbat_api/api/v1/interviews.py",
+      "apps/api/src/sohbat_api/api/v1/room.py",
+      "apps/api/src/sohbat_api/api/v1/kits.py",
+      "apps/api/src/sohbat_api/api/v1/internal.py"
+    ]
   }
 }
