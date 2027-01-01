@@ -1507,5 +1507,20 @@
       "apps/web/src/features/inbox/inbox-page.tsx"
     ],
     "prettier": true
+  },
+  "niroo-interview": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/tests/unit/interview-card.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/interview-card.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true,
+    "timezone": "America/New_York"
   }
 }

@@ -147,9 +147,12 @@ def api_suite(slug, src, tests, output):
 def web_suite(src, case, output):
     report = output.with_suffix(".json")
     web = src / case.get("web", "apps/web")
+    tz = case.get("timezone", "UTC")
+    if tz not in {"UTC", "America/New_York"}:
+        raise ValueError("Unexpected timezone")
     result = invoke(web, "node_modules/.bin/vitest", "run",
                     *((src / t).relative_to(web) for t in case["tests"]),
-                    "--maxWorkers=1", "--reporter=json", f"--outputFile={report}", check=False)
+                    "--maxWorkers=1", "--reporter=json", f"--outputFile={report}", env={**os.environ, "TZ": tz}, check=False)
     if not report.is_file():
         raise ValueError(f"Missing Vitest report, exit {result.returncode}")
     data = json.loads(report.read_bytes())
@@ -263,6 +266,8 @@ def quality(src, case):
 
 def exercise(product, case, directory, row, pnpm):
     started = monotonic()
+    if case.get("timezone"):
+        row["timezone"] = case["timezone"]
     src = directory / "candidate"
     guides.fetch(product, case["revision"], src)
     paths = case["source"] + case["tests"]
