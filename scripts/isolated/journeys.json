@@ -1494,5 +1494,18 @@
     "source": [
       "masir-api/src/masir_api/services/card_service.py"
     ]
+  },
+  "ahanroba-inbox": {
+    "product": "ahanroba",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/features/inbox/inbox-page.test.tsx",
+      "apps/web/src/features/tehran-scheduling.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/features/inbox/inbox-page.tsx"
+    ],
+    "prettier": true
   }
 }
