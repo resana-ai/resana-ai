@@ -39,6 +39,27 @@ commit. Record an infrastructure interruption as such. Keep every completed
 result, including a failure. No contact or layout diagnostics run on this
 split.
 
+## Confirmation freeze, 1 January 2027
+
+Use [Kadr f583b4cf7d42](https://github.com/resana-ai/kadr/commit/f583b4cf7d42e84ad87749e8ee2964e6b9b78f8e)
+and the [generator, scorer and runner at 2fd0e9b](https://github.com/resana-ai/resana-ai/tree/2fd0e9b392ecd5ceea5720041abad629fd5d83d1/scripts/isolated)
+for the first confirmation run. All eleven checks passed on this application revision
+in [development](https://github.com/resana-ai/resana-ai/actions/runs/53169963639)
+and the [former holdout](https://github.com/resana-ai/resana-ai/actions/runs/53169964753).
+They recovered 56 and 59 of 60 known pairs respectively, without unrelated
+suggestions. Both admitted 295 of 300 files by the deadline.
+
+| Input | SHA-256 |
+| --- | --- |
+| corpus.py | `05f989f7722698389fd559a72adf78383706757190b9ef8356735cbf1b742b68` |
+| benchmark.py | `2c901ad99c76b39a26993109bae34d1519304d81ab676555175479309311ba99` |
+| benchmark.sh | `b16a565070728399f7830f4923abecf8305e0d64d8079e5d88bff0645724e92f` |
+
+Keep the original evaluation's Python image, Kadr lock, OCR data, reader
+limits, measurement boundaries, field and pair rules and all eleven gates.
+The table below records the unchanged environment digests. Preserve the
+first completed result regardless of score. Keep every file in the denominator.
+
 ## First holdout outcome
 
 [Run 53163227334](https://github.com/resana-ai/resana-ai/actions/runs/53163227334)
