@@ -748,5 +748,36 @@
       "apps/web/src/app/[locale]/(app)/mentor/availability/hours-form.tsx",
       "apps/web/src/app/[locale]/(app)/mentor/availability/page.tsx"
     ]
+  },
+  "vaght-time": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/app/host-time.test.ts",
+      "apps/web/src/app/[locale]/app/availability/explain.test.tsx",
+      "apps/web/src/lib/tz.test.ts"
+    ],
+    "source": [
+      "apps/web/src/lib/tz.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json",
+      "apps/web/src/app/[locale]/app/host-time.ts",
+      "apps/web/src/app/[locale]/app/bookings/actions.ts",
+      "apps/web/src/app/[locale]/app/availability/actions.ts",
+      "apps/web/src/app/[locale]/app/availability/editors.tsx"
+    ],
+    "prettier": true
+  },
+  "vitrin-import": {
+    "product": "vitrin",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/fact-roundtrip.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/mutations.ts"
+    ]
   }
 }
