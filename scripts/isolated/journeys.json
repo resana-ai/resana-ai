@@ -2173,5 +2173,20 @@
       "apps/apply/src/i18n/messages/fa.json"
     ],
     "prettier": true
+  },
+  "fori-explanations": {
+    "product": "fori",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_apply_language.py",
+      "apps/api/tests/unit/test_domain_rules.py",
+      "apps/api/tests/local/test_booking_cutoffs.py"
+    ],
+    "source": [
+      "apps/api/src/fori_api/api/v1/public.py",
+      "apps/api/src/fori_api/domain/rules.py",
+      "apps/api/src/fori_api/services/apply.py",
+      "apps/api/src/fori_api/services/portal.py"
+    ]
   }
 }
