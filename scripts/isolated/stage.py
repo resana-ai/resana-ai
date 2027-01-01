@@ -161,7 +161,7 @@ def journeys(pairs):
 def workflow_revisions(task, pairs, revisions):
     """Only replay reviewed files in an isolated copy, never on the Actions host."""
     assignments = {
-        "hire-nav": {"niroo-weight"},
+        "hire-nav": {"niroo-weight", "niroo-owner", "niroo-weight+niroo-owner", "core-niroo-phone"},
         "applicant-nav": {"kadr-routing"},
         "career-model": {"jaryan-schema"},
     }
@@ -172,8 +172,8 @@ def workflow_revisions(task, pairs, revisions):
         key, _, sha = pair.partition("=")
         if key not in allowed or not re.fullmatch("[a-f0-9]{40}", sha):
             raise ValueError("Supply a reviewed case name and full commit for the selected task")
-        case = cases[key]
-        repo = case["product"]
+        group = [cases[name] for name in key.split("+")]
+        repo, = {case["product"] for case in group}
         if repo not in revisions or repo in used:
             raise ValueError("Unknown or duplicate project")
         used.add(repo)
@@ -183,8 +183,9 @@ def workflow_revisions(task, pairs, revisions):
         if entry["sha"] != sha or [p["sha"] for p in entry["parents"]] != [revisions[repo]]:
             raise ValueError("Rebase the reviewed files on the current main revision")
         files = {f["filename"] for f in entry["files"]}
-        if (not files.intersection(case["source"]) or not files.intersection(case["tests"])
-                or not files <= set(case["source"] + case["tests"])
+        known = {name for case in group for name in case["source"] + case["tests"]}
+        if (not files <= known
+                or not all(files.intersection(case[part]) for case in group for part in ("source", "tests"))
                 or any(f["status"] not in {"added", "modified"} for f in entry["files"])):
             raise ValueError("The preview contains unreviewed changes")
         revisions[repo] = sha
