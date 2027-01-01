@@ -221,6 +221,167 @@ def _decisions(gray, text, expected, canonical, totals):
     event("fields " + condition + " " + "/".join(reasons))
 
 
+
+def _compare_rows(gray, text, stats):
+    """Build hypotheses from pixels and OCR alone. Return predictions only for aggregate scoring."""
+    from kadr_intake.image_resume import _read
+    from work_years import _word_shape
+
+    record = {}
+    hits = []
+    for cut in (120, 155, 180, 100, 138, 168, 90, 195, 110):
+        try:
+            if result := years._find(gray, cut):
+                hits.append((cut, *result))
+        except years._InconclusiveMaskError:
+            stats["study ambiguous date"] += 1
+            return
+        if len(hits) >= 2:
+            break
+    if not hits:
+        stats["study invisible date"] += 1
+        return
+    _, band, dates = hits[0]
+    if any(value != dates or any(abs(a - b) > 3 for a, b in zip(other, band)) for _, other, value in hits):
+        stats["study inconsistent date"] += 1
+        return
+    crops = rows.above_period(gray, band)
+    if len(crops) < 2:
+        stats["study no frames"] += 1
+        return
+    record["dates"] = dates
+    stats[f"study masks {hits[-1][0]}"] += 1
+    original = job._lines(text)
+    panels = [original] + [rows.read_rows(crops, _read, scaled=scale) for scale in (False, True)]
+    name_by_position = []
+    direct = [Counter(), Counter()]
+    sections = Counter()
+    cells = []
+    experiments = [(1, False), (1.5, False), (2, False), (1, True), (2, True), (2.5, False), (3, False)]
+    for n, crop in enumerate(crops[-2:]):
+        bundle = [("row", crop)]
+        if parts := rows.split_rtl(crop):
+            bundle.extend([("label", parts[0]), ("value", parts[1])])
+        for tag, component in bundle:
+            for scale, binary in experiments[:4 if tag == "label" else 7]:
+                cells.append((n, tag, _tile(component, scale, binary)))
+    if len(crops) == 3:
+        for scale, binary in experiments[:4]:
+            cells.append((2, "heading", _tile(crops[0], scale, binary)))
+    left, top, right, bottom = band
+    line = gray.crop((0, top, gray.width, bottom))
+    box = line.point(lambda px: 255 if px < 135 else 0).getbbox()
+    if box:
+        for scale, binary in experiments[:6]:
+            cells.append((3, "period", _tile(line.crop(box), scale, binary)))
+    observed = [[], []]
+    for i in range(0, len(cells), 15):
+        run = cells[i:i+15]
+        readings = _batch([cell for _, _, cell in run], stats)
+        for (n, tag, _), output in zip(run, readings):
+            if not output:
+                continue
+            if n < 2:
+                observed[n].append((tag, output))
+            elif n == 2:
+                if job._heading(output) in job._HISTORY_KEYS:
+                    sections["heading"] += 1
+            else:
+                value = job._labeled(output, job._PERIODS)
+                if value:
+                    sections["period"] += 1
+                reading = job._period(value or output)
+                if reading:
+                    sections["range" if reading == dates else "wrong"] += 1
+    for block in panels:
+        for entry in block:
+            if job._heading(entry) in job._HISTORY_KEYS:
+                sections["heading"] += 1
+            if job._labeled(entry, job._PERIODS):
+                sections["period"] += 1
+    for n, crop in enumerate(crops[-2:]):
+        pair = rows.split_rtl(crop)
+        labels = Counter()
+        for tag, reading in observed[n]:
+            for key, group in job._FIELDS.items():
+                if (tag == "label" and job._heading(reading) in {job._heading(x) for x in group}
+                        or tag == "row" and job._labeled(reading, group)):
+                    labels[key] += 1
+        if pair:
+            scores = []
+            for key, aliases in job._FIELDS.items():
+                for label in sorted(aliases):
+                    if label.isascii():
+                        continue
+                    if (d := _word_shape(pair[0], label)) is not None:
+                        scores.append((d, key))
+            if scores:
+                best, k = min(scores)
+                if best < .33 and all(d > best+.05 for d, other in scores if other != k):
+                    if not labels:
+                        stats["study label rescued " + k] += 1
+                    labels[k] += 1
+        if len(labels) != 1:
+            stats["study unknown label " + str(n)] += 1
+            continue
+        key = next(iter(labels))
+        if key in name_by_position:
+            stats["study repeated label"] += 1
+            return
+        name_by_position.append(key)
+        for source in panels:
+            for row in source:
+                if reading := job._labeled(row, job._FIELDS[key]):
+                    if job._word(reading):
+                        direct[n][reading] += 1
+        for tag, reading in observed[n]:
+            word = reading if tag == "value" else job._labeled(reading, job._FIELDS[key]) if tag == "row" else ""
+            if job._word(word):
+                direct[n][word] += 1
+        scores, votes = {}, Counter()
+        for form, count in direct[n].items():
+            label = job._word(form)
+            votes[label] += count
+            if pair and (d := _word_shape(pair[1], form)) is not None:
+                scores[label] = min(scores.get(label,1),d)
+        if votes:
+            record[key] = votes, scores
+    status = "ok"
+    for entry in original:
+        if (parsed := job._period(job._labeled(entry, job._PERIODS) or entry)) and parsed != dates:
+            status = "range mismatch"
+    if status == "ok" and not job._consistent(original, dates):
+        status = "noisy year"
+    return record, sections, status, len(hits), bool(job._scope(text))
+
+
+def _study(gray, text, stats, expected, canonical):
+    out = _compare_rows(gray, text, stats)
+    if not out:
+        return
+    record, sections, status, masks, scope = out
+    anchored = str(int(bool(sections["period"] or sections["heading"])))
+    agreement = "read" if sections["range"] and not sections["wrong"] else "none"
+    fields = []
+    for key, target in zip(("title", "company"), expected[:2], strict=True):
+        if key not in record:
+            fields.append("no")
+            continue
+        votes, scores = record[key]
+        name = max(votes, key=lambda word: (votes[word], -scores.get(word,1)))
+        score = votes[name]
+        state = "right" if canonical("name", name) == target else "wrong"
+        shape = int(scores.get(name,1.0) * 10)
+        strength = min(3, score)
+        stats[f"study {key} {state} shape {shape} count {strength}"] += 1
+        fields.append(state)
+    if "no" in fields:
+        stats["study missing " + "/".join(fields)] += 1
+    else:
+        correct = fields == ["right"]*2 and record["dates"] == tuple(expected[2:])
+        stats[f"study pair {correct} masks {masks} {status} scoped {int(scope)} anchored {anchored} range {agreement}"] += 1
+
+
 def report(inputs, parsed, labels, canonical):
     if Path("/work/job/sample").read_text().strip() != "development":
         raise ValueError("Development comparisons only")
@@ -247,7 +408,7 @@ def report(inputs, parsed, labels, canonical):
         with Image.open(BytesIO(inputs[path]), formats=["JPEG"]) as scan:
             gray = aligned_scan(scan) or scan.convert("L")
         if hasattr(job, "_both_rows"):
-            _decisions(gray, doc.pages[0], labels[path]["work"][0], canonical, totals)
+            _study(gray, doc.pages[0], totals, labels[path]["work"][0], canonical)
         value = _measure(gray, doc.pages[0], totals)
         if not value:
             continue
