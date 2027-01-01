@@ -1960,7 +1960,8 @@
     "product": "masir",
     "kind": "api",
     "tests": [
-      "masir-api/tests/integration/test_agent_actions.py"
+      "masir-api/tests/integration/test_agent_actions.py",
+      "masir-api/tests/contract/test_notifications_api.py"
     ],
     "source": [
       "masir-api/src/masir_api/mcp/actions.py"
@@ -2131,7 +2132,8 @@
       "apps/api/tests/integration/test_lifecycle.py"
     ],
     "source": [
-      "apps/api/src/tik_api/services/disputes.py"
+      "apps/api/src/tik_api/services/disputes.py",
+      "apps/api/src/tik_api/api/v1/requests.py"
     ],
     "select": {
       "apps/api/tests/integration/test_lifecycle.py": "test_dispute_notice_two_person_decision_and_new_report_version"
