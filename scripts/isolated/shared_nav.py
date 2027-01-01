@@ -36,7 +36,7 @@ NOTICE_STEPS = (
     "delivery", "open", "send", "reload", "reopen", "back", "candidate-copy", "saved-copy",
 )
 # Switch to True to require the same submitted year typed in Persian digits in both FA cases.
-PERSIAN_YEAR = False
+PERSIAN_YEAR = True
 CANDIDATE_STEPS = (
     "invitation", "entry", "language", "disclosures", "signin", "controls", "empty-submit",
     "first-review", "return", "correction", "confirm", "reload", "details", "withdraw", "receipt",
