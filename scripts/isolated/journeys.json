@@ -612,7 +612,8 @@
     ],
     "source": [
       "apps/api/src/tajrobe_api/services/availability_engine.py",
-      "apps/api/src/tajrobe_api/services/onboarding_service.py"
+      "apps/api/src/tajrobe_api/services/onboarding_service.py",
+      "apps/api/src/jdatetime.pyi"
     ]
   },
   "sohbat-practice": {
@@ -838,6 +839,58 @@
     ],
     "source": [
       "services/jaryan-api/app/services/tracker.py"
+    ]
+  },
+  "sohbat-invites": {
+    "product": "sohbat",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(site)/org/interviews/[id]/invite/invitation-form.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(site)/org/interviews/[id]/invite/invitation-form.tsx"
+    ],
+    "prettier": true
+  },
+  "moaref-rewards": {
+    "product": "moaref",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/lib/forecast.test.ts",
+      "apps/web/src/lib/lib.server.test.ts",
+      "apps/web/src/app/[locale]/(hr)/campaigns/campaign-fields.test.tsx",
+      "apps/web/src/app/[locale]/(hr)/reward-edits.server.test.ts",
+      "apps/web/src/components/reward-note.test.tsx",
+      "apps/web/src/components/forecast-chart.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/actions.ts",
+      "apps/web/src/lib/toman.ts",
+      "apps/web/src/lib/format.ts",
+      "apps/web/src/lib/forecast.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json",
+      "apps/web/src/app/[locale]/(hr)/campaigns/campaign-fields.tsx",
+      "apps/web/src/app/[locale]/(hr)/campaigns/actions.ts",
+      "apps/web/src/app/[locale]/(hr)/jobs/actions.ts",
+      "apps/web/src/app/[locale]/(hr)/programs/actions.ts",
+      "apps/web/src/app/[locale]/(hr)/programs/[id]/page.tsx",
+      "apps/web/src/app/[locale]/(hr)/rewards/actions.ts"
+    ],
+    "prettier": true
+  },
+  "shafaf-salary": {
+    "product": "shafaf",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_salary_currency.py",
+      "apps/api/tests/integration/test_own_edits.py"
+    ],
+    "source": [
+      "apps/api/src/shafaf_api/services/salary.py",
+      "apps/api/src/shafaf_api/api/v1/contributions.py"
     ]
   }
 }

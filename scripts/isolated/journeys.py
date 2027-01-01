@@ -164,6 +164,7 @@ def web_suite(src, case, output):
                     "file": Path(file["name"]).name, "case": index,
                     "lines": re.findall(r"([a-zA-Z0-9_-]+[.]test[.]tsx?:[0-9]+)", body)[-3:],
                     "errors": sorted(set(re.findall(r"\b[A-Z][a-zA-Z]*Error\b", body)))[:4],
+                    "undefined": re.findall(r"ReferenceError: ([A-Za-z0-9_]{1,35}) is not defined", body)[:2],
                 })
     return summary(result.returncode, data["numTotalTests"], data["numPassedTests"],
                    failed, data["numPendingTests"] + data.get("numTodoTests", 0), errors)
@@ -176,7 +177,7 @@ def frontend_paths(paths):
 def quality(src, case):
     paths = case["tests"] + case["source"]
     if case["kind"] == "api":
-        paths = [p for p in paths if p.endswith(".py")]
+        paths = [p for p in paths if p.endswith((".py", ".pyi"))]
         steps = [
             ("lint", src, [".venv/bin/ruff", "check", "--output-format=concise", *paths]),
             ("format", src, [".venv/bin/ruff", "format", "--check", *paths]),
@@ -221,7 +222,7 @@ def quality(src, case):
             paths_for_check = ("apps/api/src", "apps/worker/src", "apps/api/tests")
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / p) for p in paths_for_check)}
         if label == "mypy" and case.get("product") == "jaryan":
-            roots = ("services/jaryan-api", "tests/support", "libs/jaryan-common/src")
+            roots = ("services/jaryan-api", "tests/support", "libs/jaryan-common")
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / path) for path in roots)}
         if label == "mypy" and case.get("product") == "kadr":
             env = {**os.environ, "MYPYPATH": str(src / "apps/api/tests/integration")}
