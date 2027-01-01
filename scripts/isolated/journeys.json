@@ -2204,5 +2204,61 @@
       "apps/api/src/kadr_api/services/candidates.py",
       "apps/api/src/kadr_api/api/internal.py"
     ]
+  },
+  "tik-command-return": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-lifecycle.test.tsx",
+      "apps/web/src/components/command-ime.test.tsx",
+      "apps/web/src/components/command-interactions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx"
+    ],
+    "prettier": true
+  },
+  "vaght-command-return": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-lifecycle.test.tsx",
+      "apps/web/src/components/command-ime.test.tsx",
+      "apps/web/src/components/command-interactions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx"
+    ],
+    "prettier": true
+  },
+  "sohbat-command-return": {
+    "product": "sohbat",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-lifecycle.test.tsx",
+      "apps/web/src/components/command-ime.test.tsx",
+      "apps/web/src/components/command-interactions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx"
+    ],
+    "prettier": true
+  },
+  "tavan-command-return": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-lifecycle.test.tsx",
+      "apps/web/src/components/command-ime.test.tsx",
+      "apps/web/src/components/command-interactions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx"
+    ],
+    "prettier": true
   }
 }
