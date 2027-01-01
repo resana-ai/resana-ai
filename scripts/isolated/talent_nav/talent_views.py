@@ -1,7 +1,7 @@
 """Signed-in views with real keyboard events, touch input and product navigation."""
 
 import re
-from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from playwright.async_api import async_playwright, expect
 
@@ -227,6 +227,36 @@ async def check_records(main, path, records):
     return links
 
 
+async def separ_return(page, main, base, path, records, view):
+    # The list was cleared before opening the detail. With cached Next routes a
+    # hidden filter is reactivated on return. Observe both the 350 ms debounce
+    # and a possible corrective debounce without delaying either interaction.
+    summary = await page.evaluate("""async ({path, expected}) => {
+        const out = {samples: 0, stale_query: 0, stale_field: 0, missing: 0, wrong_target: 0};
+        const until = performance.now() + 850;
+        do {
+            const field = [...document.querySelectorAll('main [role=search] input[type=search]')]
+              .find(node => node.getClientRects().length);
+            const links = [...document.querySelectorAll("main ul:not(.iso-routes) > li:not([data-step]) a[href]")]
+              .filter(node => node.pathname.startsWith(path + "/") && node.getClientRects().length);
+            out.samples++;
+            if (new URL(location.href).searchParams.has("q")) out.stale_query++;
+            if (field?.value) out.stale_field++;
+            if (links.length !== expected.length) out.missing++;
+            if (links.some(link => !expected.includes(link.getAttribute("href")))) out.wrong_target++;
+            await new Promise(requestAnimationFrame);
+        } while (performance.now() < until);
+        return out;
+    }""", {"path": path, "expected": [path + "/" + key for key in records]})
+    view["return_state"] = summary
+    await expect(page).to_have_url(base)
+    await expect(main.locator('[role="search"] input[type="search"]:visible')).to_have_value("")
+    await check_records(main, path, records)
+    assert summary["samples"] > 1
+    assert not view["restored_query"]
+    assert not any(summary[key] for key in ("stale_query", "stale_field", "missing", "wrong_target"))
+
+
 async def filter_list(page, main, path, product, records, phone, locale):
     # Tajrobe has a second cross-page finder. Scope to the on-page question list.
     if product == "tajrobe":
@@ -418,9 +448,26 @@ async def visit(page, product, web, records, unchanged, view):
     await expect(page).to_have_url(base + "/" + chosen)
     await expect(page.locator(COMMAND)).to_be_enabled()
     step("return")
-    await return_to_list(page, label, phone)
-    main = await ready(page, base, lang)
-    await check_records(main, path, records)
+    if product == "separ":
+        view["restored_query"] = 0
+
+        def observe_return(frame):
+            if frame == page.main_frame:
+                location = urlsplit(frame.url)
+                if location.path == path and "q" in parse_qs(location.query):
+                    view["restored_query"] += 1
+
+        page.on("framenavigated", observe_return)
+        try:
+            await return_to_list(page, label, phone)
+            main = await ready(page, base, lang)
+            await separ_return(page, main, base, path, records, view)
+        finally:
+            page.remove_listener("framenavigated", observe_return)
+    else:
+        await return_to_list(page, label, phone)
+        main = await ready(page, base, lang)
+        await check_records(main, path, records)
     step("markers")
     names = await markers(page, main.locator(PANEL), destinations, phone, view)
     step("captions")
@@ -459,6 +506,13 @@ async def diagnostic_counts(page, path, records):
         "mains": await main.count(),
         "headings": await main.locator("h1:visible").count(),
         "directory_links": await record_links(main, path).count(),
+        "list_path": int(urlsplit(page.url).path == path),
+        "query_present": int("q" in parse_qs(urlsplit(page.url).query)),
+        "nonempty_filters": await main.locator('[role="search"] input[type="search"]:visible').evaluate_all(
+            "fields => fields.filter(field => field.value).length",
+        ),
+        "all_row_links": await main.locator('ul:not(.iso-routes) > li:not([data-step]) a[href]').count(),
+        "visible_row_links": await main.locator('ul:not(.iso-routes) > li:not([data-step]) a[href]:visible').count(),
         "advice_links": await main.locator(f'li[data-step] a[href^="{path}/"]:visible').count(),
         "alerts": await main.locator('[role="alert"]:visible').count(),
         "matching_text": sum([await main.get_by_text(text, exact=True).count() for text in records.values()]),
