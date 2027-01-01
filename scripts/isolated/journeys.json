@@ -716,5 +716,20 @@
       "apps/web/src/app/[locale]/app/event-types/location-picker.tsx"
     ],
     "prettier": true
+  },
+  "pazir-start": {
+    "product": "pazir",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_start_date_review.py"
+    ],
+    "source": [
+      "apps/api/src/pazira_api/models/onboarding.py",
+      "apps/api/src/pazira_api/services/lifecycle.py",
+      "apps/api/src/pazira_api/services/new_hires.py",
+      "apps/api/src/pazira_api/services/onboarding.py",
+      "apps/api/src/pazira_api/services/start_dates.py",
+      "apps/api/src/pazira_api/migrations/versions/0011_fixed_task_deadlines.py"
+    ]
   }
 }
