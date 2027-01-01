@@ -162,6 +162,17 @@ def main():
                             assert len(row["public_pages"]) == 4
                         finally:
                             browser.close()
+                    if repo == "niroo":
+                        row["step"] = "ui_manifest"
+                        ui = source / "packages/ui"
+                        manifest = ui / "VENDOR.json"
+                        prior = json.loads(manifest.read_bytes())
+                        # Calculate the proposed digest only after all rendered checks have passed.
+                        # All writes stay in this disposable checkout. Publishing needs separate review.
+                        target = theme.vendor(ui, update=True)
+                        assert {**prior, "sha256": target["sha256"]} == target
+                        row.update(recorded_digest=prior["sha256"], rendered_digest=target["sha256"],
+                                   manifest_current=target == prior)
                 row.update(step="complete", passed=True)
             except Exception as exc:
                 row["error"] = type(exc).__name__

@@ -457,13 +457,18 @@ def niroo_titles(page, origin, row, phone):
                 const art = el.querySelector('.device-art-title').getBoundingClientRect();
                 const head = el.querySelector('h1').getBoundingClientRect();
                 const report = document.querySelector('form input');
+                // The centered device has a transparent margin inside its SVG viewport.
+                // Measure every drawn path against the heading, including the outline.
+                const paths = [...el.querySelectorAll('.device-art-title svg path')];
+                const boxes = paths.map(p => p.getBoundingClientRect()).filter(b => b.width || b.height);
                 return {art: Math.round(art.width), display: getComputedStyle(el).display,
-                        overlaps: Math.min(head.right, art.right) > Math.max(head.left, art.left)
-                                    && Math.min(head.bottom, art.bottom) > Math.max(head.top, art.top),
+                        paths: boxes.length, overlaps: boxes.some(b =>
+                            Math.min(head.right, b.right + 1) > Math.max(head.left, b.left - 1)
+                            && Math.min(head.bottom, b.bottom + 1) > Math.max(head.top, b.top - 1)),
                         form_top: report ? Math.round(report.getBoundingClientRect().top) : null};
             }""")
             metric.update(theme=theme, route=route)
-            metric["passed"] = (metric["display"] == "flex" and not metric["overlaps"]
+            metric["passed"] = (metric["display"] == "flex" and metric["paths"] > 0 and not metric["overlaps"]
                                 and metric["art"] == (114 if phone else 150)
                                 and (route != "/report" or 0 < metric["form_top"] < row["height"]))
             metrics.append(metric)
