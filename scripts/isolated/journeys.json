@@ -104,5 +104,28 @@
     "source": [
       "apps/api/src/kadr_api/services/reports.py"
     ]
+  },
+  "tik": {
+    "kind": "api",
+    "source": [
+      "apps/api/src/tik_api/api/v1/wallet.py",
+      "apps/api/src/tik_api/services/wallet.py",
+      "apps/api/src/tik_api/services/housekeeping.py"
+    ],
+    "tests": [
+      "apps/api/tests/integration/test_wallet_disclosure.py",
+      "apps/api/tests/integration/test_reminder_lifecycle.py",
+      "apps/api/tests/integration/test_lifecycle.py"
+    ]
+  },
+  "shafaf": {
+    "kind": "api",
+    "source": [
+      "apps/api/src/shafaf_api/api/v1/employer.py"
+    ],
+    "tests": [
+      "apps/api/tests/integration/test_employer_workspace.py",
+      "apps/api/tests/integration/test_content_flow.py"
+    ]
   }
 }

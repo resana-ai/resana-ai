@@ -147,12 +147,38 @@ def journeys(pairs):
     (JOB / "journeys.json").write_text(json.dumps(selected, indent=2))
 
 
+def intake_revision(pairs, base):
+    if not pairs:
+        return base
+    if len(pairs) != 1 or not re.fullmatch("kadr=[0-9a-f]{40}", pairs[0]):
+        raise ValueError("Expected a single Kadr intake candidate")
+    target = pairs[0].split("=")[1]
+    data = json.loads(subprocess.check_output(
+        ["gh", "api", f"repos/resana-ai/kadr/commits/{target}"], timeout=45,
+    ))
+    if data["sha"] != target or [p["sha"] for p in data["parents"]] != [base]:
+        raise ValueError("Rebase the intake candidate on the selected main commit")
+    source = (
+        r"(?:apps/intake/src/kadr_intake/(?:image_resume|resume_fields|handler|ocr_scan)|"
+        r"apps/platform/src/kadr_platform/services/(?:documents|ocr_scan)|"
+        r"apps/api/src/kadr_api/services/(?:candidates|duplicates)|"
+        r"apps/api/src/kadr_api/api/internal|packages/py-common/src/kadr_common/ocr_scan|"
+        r"apps/(?:intake|platform|api)/tests/(?:unit/|integration/)?test_[a-z_]+)[.]py"
+    )
+    if not 1 <= len(data["files"]) <= 24 or any(
+        item["status"] not in {"modified", "added"} or not re.fullmatch(source, item["filename"])
+        for item in data["files"]
+    ):
+        raise ValueError("Unexpected files in the intake preview")
+    return target
+
+
 def main():
     task = os.environ["TASK"]
     pairs = os.environ.get("RELEASES", "").split()
     previews = os.environ.get("PREVIEWS", "").split()
-    if previews and task not in {"screens", "guides", "journeys"}:
-        raise ValueError("Previews only apply to guides, screens and journeys")
+    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark"}:
+        raise ValueError("This task does not accept previews")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")
     if len(PRODUCTS) != 18 or not all(re.fullmatch(r"[a-z][a-z0-9-]*", n) for n in PRODUCTS):
@@ -167,10 +193,12 @@ def main():
     elif task in {"intake", "benchmark"}:
         scripts(task)
         shutil.copyfile(SOURCE / "guides.py", JOB / "guides.py")
-        revisions = {"kadr": pin("kadr")}
+        revisions = {"kadr": intake_revision(previews, pin("kadr"))}
         if task == "benchmark":
             sample = os.environ.get("SAMPLE", "development")
             candidate = os.environ.get("CANDIDATE", "")
+            if previews and sample == "holdout":
+                raise ValueError("Holdouts must use a published main revision")
             if sample not in {"development", "holdout"}:
                 raise ValueError("Unknown sample")
             if (candidate or sample == "holdout") and candidate != revisions["kadr"]:

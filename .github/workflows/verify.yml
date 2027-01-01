@@ -19,7 +19,7 @@ on:
         type: string
         required: false
       previews:
-        description: Space-separated repo=commit previews for guides, or repo=commit or repo=main for journeys
+        description: Space-separated repo=commit previews for guides, intake, development benchmarks or journeys. Use repo=main for published journeys.
         type: string
         required: false
       releases:
