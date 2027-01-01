@@ -7,13 +7,13 @@ import shutil
 import signal
 import socket
 import subprocess as sp
-import sys
 import tempfile
 import time
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 import json
 
+from product_build import build_web
 from progress import PRODUCTS, REPORT, mark, write
 
 WORK = Path("/work")
@@ -122,7 +122,7 @@ def exercise(product, urls):
     row["zero_model_requests_confirmed"] = clean
     if not success:
         row["locations"] = re.findall(
-            r"\b(?:test_career|flows|views|progress|actions|conftest|harness)[.]py:[0-9]+\b", raw,
+            r"\b(?:test_career|flows|views|product_build|product_pages|progress|actions|conftest|harness)[.]py:[0-9]+\b", raw,
         )[-4:]
     write(data)
     return success
@@ -131,33 +131,6 @@ def exercise(product, urls):
 def sync(directory):
     packages = () if directory == CORE else ("--all-packages",)
     invoke("uv", "sync", "--locked", "--python", "3.14", *packages, directory=directory)
-
-
-def build_tracker():
-    # Use the same verified npm archives as the isolated UI checks.
-    sys.path.insert(0, str(JOB.parent))
-    import theme
-
-    mark("install")
-    os.environ.update(
-        PATH=str(theme.npm("node-linux-x64", theme.NODE)) + ":" + os.environ["PATH"],
-        CI="true", NEXT_TELEMETRY_DISABLED="1", RAYON_NUM_THREADS="2",
-        NODE_OPTIONS="--max-old-space-size=2560",
-    )
-    version = "12.14.0"
-    pnpm = theme.npm("pnpm", version) / theme.PNPM[version]
-    repo = SOURCE / "jaryan"
-    invoke("node", pnpm, "--filter", "jaryan-web...", "install", "--frozen-lockfile",
-           "--ignore-scripts", directory=repo)
-    mark("build")
-    web = repo / "services/jaryan-web"
-    invoke("node", "scripts/brand-assets.mjs", directory=web)
-    invoke("node", "node_modules/next/dist/bin/next", "build", "--webpack", directory=web)
-    standalone = web / ".next/standalone/services/jaryan-web"
-    if not (standalone / "server.js").is_file():
-        raise FileNotFoundError
-    for part in ("public", ".next/static"):
-        shutil.copytree(web / part, standalone / part, dirs_exist_ok=True)
 
 
 def main():
@@ -183,8 +156,7 @@ def main():
             try:
                 mark("sync")
                 sync(SOURCE / product)
-                if product == "jaryan":
-                    build_tracker()
+                build_web(product, invoke)
                 mark("database")
                 with services(product) as urls:
                     success = exercise(product, urls)

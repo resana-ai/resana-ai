@@ -45,7 +45,7 @@ def main():
             and all(item.get("passed") is True
                     and item.get("zero_model_requests_confirmed") is True
                     and item.get("phase") == "complete"
-                    and all(any(step.endswith("-" + lang) for step in item["verified"])
+                    and all(all(check + "-" + lang in item["verified"] for check in ("filters", "detail"))
                             for lang in ("en", "fa")) for item in products.values())
         )
         report.update(

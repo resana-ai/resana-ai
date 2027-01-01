@@ -19,6 +19,7 @@ from resana_core.registry import expand, load_file
 from flows import prepare
 from progress import mark
 from views import inspect_pages
+from product_build import web_site
 
 PRODUCT = os.environ["CAREER_PRODUCT"]
 REPO = ROOT.parent / PRODUCT
@@ -156,24 +157,6 @@ async def product_api(core):
         await db.close()
 
 
-@asynccontextmanager
-async def tracker_site(core):
-    if PRODUCT != "jaryan":
-        yield
-        return
-    mark("web")
-    app = REPO / "services/jaryan-web"
-    assert not (app / ".env").exists()
-    env = {
-        **basic_env(), "APP_URL": WEB, "OIDC_ISSUER": core.base_url, "API_INTERNAL_URL": API,
-        "HOSTNAME": "127.0.0.1", "PORT": "25584", "NEXT_TELEMETRY_DISABLED": "1",
-        "NODE_ENV": "production", "ENVIRONMENT": "test", "SESSION_SECRET": secrets.token_hex(32),
-    }
-    async with process(app / ".next/standalone/services/jaryan-web", env, "node", "server.js") as server:
-        await ready(server, WEB + "/api/auth/login?returnTo=%2Ftracker", 307)
-        yield
-
-
 @pytest.mark.anyio
 async def test_signed_career(core):
     mark("migrations")
@@ -183,7 +166,9 @@ async def test_signed_career(core):
             assert owner.org_id != other.org_id and owner.user_id != other.user_id
             mark("fixtures", passed="signup")
             records = await prepare(core, db, owner, other, url, API)
-            async with tracker_site(core):
+            async with web_site(
+                PRODUCT, core.base_url, WEB, API, basic_env(), process, ready
+            ):
                 await inspect_pages(core, db, owner, other, records, WEB)
             mark("unchanged")
             async with core.rt.sessionmaker() as session:

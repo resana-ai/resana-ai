@@ -315,6 +315,7 @@ def collect(labels, inputs, prepared, canonical):
         "work_visible", "work_placement", "work_reread", "work_confirmation",
         "work_year_direction", "work_budget",
         "work_prefix", "work_year_changes", "work_glyphs", "work_repeated", "work_glyph_context",
+        "work_bands",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):

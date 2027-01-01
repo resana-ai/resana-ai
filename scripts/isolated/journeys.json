@@ -456,5 +456,15 @@
     "tests": [
       "tests/integration/test_talent_search_counts.py"
     ]
+  },
+  "jooya-delivery": {
+    "product": "jooya",
+    "kind": "web",
+    "source": [
+      "apps/web/src/i18n/messages/en.json"
+    ],
+    "tests": [
+      "apps/web/src/i18n/messages.test.ts"
+    ]
   }
 }

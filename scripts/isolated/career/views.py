@@ -1,4 +1,4 @@
-"""Signed browser checks of local Core and the Jaryan tracker."""
+"""Signed browser checks of Core, Jaryan, Jooya and Masir."""
 
 from datetime import datetime
 from urllib.parse import urlencode, urlsplit
@@ -11,6 +11,7 @@ from resana_core.models import AgentToolCall
 
 from actions import AGENT, PRODUCT, RUNS, snapshot
 from flows import CONTACT, NOTE, OTHER_TITLE, ROLES, STUDIO
+from product_pages import visit_detail
 from progress import mark
 
 PLAYBOOK, READS = {
@@ -275,12 +276,14 @@ async def visit(browser, core, db, owner, other, records, web, lang):
         assert all(value not in text for value in (*CONTACT.values(), NOTE, OTHER_TITLE))
         assert starts == 1 and not errors and not blocked and await snapshot(db) == before
         mark("unchanged", locale=lang, passed="filters")
+        mark("detail", locale=lang)
+        allowed.add(web)
         if PRODUCT == "jaryan":
-            mark("detail", locale=lang)
-            allowed.add(web)
             await detail(page, web, prefix, records, lang)
-            assert starts == 1 and not errors and not blocked and await snapshot(db) == before
-            mark("unchanged", locale=lang, passed="detail")
+        else:
+            await visit_detail(page, db, records, prefix, lang)
+        assert starts == 1 and not errors and not blocked and await snapshot(db) == before
+        mark("unchanged", locale=lang, passed="detail")
     finally:
         await context.close()
 
