@@ -263,6 +263,55 @@ class Panel:
         self.view["alternatives"] = 3
         self.done("alternatives")
 
+    async def pool_form(self, mode, expected):
+        folder = Path("/work/src/ahanroba/apps/web/src/messages") / self.lang
+        common = json.loads((folder / "core.json").read_bytes())["common"]
+        title = json.loads((folder / "pools.json").read_bytes())["pools"][mode]
+        route = self.page.url
+        self.view["pool_dialog"] = mode
+        self.view["pool_step"] = "open"
+        opener = self.page.locator("main").get_by_role(
+            "button", name=common["actions"] if mode == "edit" else title, exact=True,
+        )
+        await press(opener, self.touch)
+        if mode == "edit":
+            item = self.page.get_by_role("menuitem", name=title, exact=True)
+            await press(item, self.touch)
+        self.view["pool_step"] = "draft"
+        form = self.page.get_by_role("dialog", name=title, exact=True)
+        await fit(form)
+        field = form.locator("#pool-name")
+        await expect(field).to_have_value(expected)
+        await field.fill("Temporary pool name")
+        await expect(field).to_be_focused()
+        await expect(field).to_have_value("Temporary pool name")
+        self.view["pool_step"] = "dismiss"
+        if self.touch:
+            await press(form.get_by_role("button", name=common["cancel"], exact=True), True)
+        else:
+            await field.press("Escape")
+        await expect(form).to_have_count(0)
+        self.view["pool_step"] = "focus-return"
+        await expect(opener).to_be_focused()
+        await expect(self.page).to_have_url(route)
+        await layout(self.page, self.lang)
+        self.view.setdefault("pool_focus", {})[mode] = "cancel" if self.touch else "escape"
+        self.view.pop("pool_dialog")
+        self.view.pop("pool_step")
+
+    async def filtered_pools(self):
+        (path, name), (other, _) = self.records.items()
+        field = self.page.locator("main .daily-search").get_by_role("searchbox")
+        await field.fill(name)
+        await expect(self.link(path)).to_be_visible()
+        await expect(self.link(other)).to_have_count(0)
+        await self.pool_form("new", "")
+        await expect(field).to_have_value(name)
+        await expect(self.link(path)).to_be_visible()
+        await expect(self.link(other)).to_have_count(0)
+        await field.fill("")
+        await self.listing()
+
     async def navigate(self):
         if self.touch:
             await press(self.trigger, True)
@@ -286,6 +335,9 @@ class Panel:
                 .some(input => input.getClientRects().length && input.value === name)""", arg=label)
         else:
             await expect(self.heading).to_have_text(label)
+            if self.slug == "ahanroba":
+                await self.pool_form("edit", label)
+                await expect(self.heading).to_have_text(label)
         await layout(self.page, self.lang)
         self.done("detail")
         await self.page.go_back()
@@ -391,6 +443,8 @@ async def visit(browser, slug, core, owner, web, auth, rows, unchanged, lang, wi
         await panel.sidebar()
         await panel.palette()
         await panel.scene()
+        if slug == "ahanroba":
+            await panel.filtered_pools()
         await panel.navigate()
         await panel.detail()
         assert len(context.pages) == 1 and redirects == ["login", "authorize", "callback"]

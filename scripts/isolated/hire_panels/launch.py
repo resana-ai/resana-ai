@@ -110,7 +110,7 @@ def exercise(slug, urls):
             raise
     row = receipt.read()["products"][slug]
     zero = bool(re.search(r"^live model requests: 0\s*$", raw, re.M))
-    passed = child.returncode == 0 and "1 passed" in raw and zero and receipt.complete(row)
+    passed = child.returncode == 0 and "1 passed" in raw and zero and receipt.complete(slug, row)
     extra = {} if passed else {"locations": re.findall(
         r"\b(?:test_hire_panels|panel_views|receipt|harness|conftest)[.]py:[0-9]+\b", raw,
     )[-6:]}

@@ -38,7 +38,7 @@ def checkpoint(slug, view):
     save(data)
 
 
-def complete(row):
+def complete(slug, row):
     return (
         row["phase"] == "teardown"
         and row.get("unchanged") is True
@@ -47,6 +47,9 @@ def complete(row):
         and all(
             view.get("passed") is True
             and view["verified"] == list(STEPS)
+            and (slug != "ahanroba" or view.get("pool_focus") == dict.fromkeys(
+                ("new", "edit"), "cancel" if view["key"].endswith("-375") else "escape"
+            ))
             and view["redirects"] == 3 and view["records"] == 2
             and view["markers"] == view["alternatives"] == 3
             and view["blocked"] == view["http_errors"] == view["page_errors"] == 0
