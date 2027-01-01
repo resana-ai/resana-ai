@@ -291,15 +291,24 @@
       "tests/unit/test_workspace_rules.py",
       "tests/unit/test_notification_copy.py",
       "tests/unit/test_schedule_windows.py",
-      "tests/integration/test_outreach.py"
+      "tests/integration/test_outreach.py",
+      "tests/integration/test_workspace.py",
+      "tests/integration/test_notification_times.py",
+      "tests/integration/test_notice_channels.py"
     ],
     "source": [
       "src/resana_core/services/schedule.py",
       "src/resana_core/services/notices.py",
       "src/resana_core/services/notify.py",
       "src/resana_core/services/sendwindow.py",
-      "src/resana_core/services/outreach.py"
-    ]
+      "src/resana_core/services/outreach.py",
+      "src/resana_core/web/routes_account.py",
+      "src/resana_core/web/templates/account/notifications.html"
+    ],
+    "product": "resana-core",
+    "select": {
+      "tests/integration/test_workspace.py": "test_notices_wait_for_quiet_hours_and_the_digest"
+    }
   },
   "niroo-decisions": {
     "product": "niroo",

@@ -80,6 +80,8 @@ def database(product):
                 "TEST_DISPOSABLE_POSTGRES": f"postgresql+asyncpg://{host}/{db}",
                 product.upper() + "_TEST_PG_ADMIN": f"postgresql://{host}/postgres",
             }
+            if product == "niroo":
+                urls["NIROO_TEST_PG_ADMIN"] = f"postgresql+asyncpg://{host}/postgres"
             with ExitStack() as stack:
                 if product == "resana-core":
                     stack.enter_context(loopback(
@@ -162,6 +164,7 @@ def web_suite(src, case, output):
 def quality(src, case):
     paths = case["tests"] + case["source"]
     if case["kind"] == "api":
+        paths = [p for p in paths if p.endswith(".py")]
         steps = [
             ("lint", src, [".venv/bin/ruff", "check", "--output-format=concise", *paths]),
             ("format", src, [".venv/bin/ruff", "format", "--check", *paths]),
@@ -179,10 +182,20 @@ def quality(src, case):
     if case.get("prettier"):
         steps.append(("format", src, ["node_modules/.bin/prettier", "--check", *case.get("changed", paths)]))
     if case["kind"] == "api":
-        steps.append(("mypy", src, [".venv/bin/mypy", *paths]))
+        if case.get("product") == "niroo":
+            # pytest uses importlib mode for namespace packages under apps/api.
+            steps.append(("mypy", src, [".venv/bin/mypy", *case["source"]]))
+            steps.append(("mypy-tests", src, [
+                ".venv/bin/mypy", "--explicit-package-bases", *case["tests"],
+            ]))
+        else:
+            steps.append(("mypy", src, [".venv/bin/mypy", *paths]))
     checks = {}
     for label, root, command in steps:
-        result = invoke(root, *command, check=False)
+        env = None
+        if label == "mypy" and case.get("product") == "resana-core":
+            env = {**os.environ, "MYPYPATH": str(src / "tests/integration")}
+        result = invoke(root, *command, env=env, check=False)
         checks[label] = result.returncode == 0
         if result.returncode:
             # The command checks source only. Surface diagnostics without test data or variables.
@@ -237,10 +250,17 @@ def exercise(product, case, directory, row, pnpm):
     if not paired or added - set(case["tests"]) or (added and api):
         raise ValueError("Expected paired checks and optional new UI coverage")
 
+    selected = case.get("select", {})
+    if not selected.keys() <= set(case["tests"]) or not all(
+        re.fullmatch("test_[a-z0-9_]+", t) for t in selected.values()
+    ):
+        raise ValueError("Unknown test target")
+    targets = [p + "::" + selected[p] if p in selected else p for p in case["tests"]]
+
     def test(key):
         row.update(step=key)
         path = directory / key
-        row[key] = (api_suite(product, src, case["tests"], path)
+        row[key] = (api_suite(product, src, targets, path)
                     if api else web_suite(src, {**case, "tests": paired}, path))
         print(product, key, json.dumps(row[key])[:1600])
 

@@ -162,7 +162,7 @@ def intake_revision(pairs, base):
     if data["sha"] != target or [p["sha"] for p in data["parents"]] != [base]:
         raise ValueError("Rebase the intake candidate on the selected main commit")
     source = (
-        r"(?:apps/intake/src/kadr_intake/(?:image_resume|image_contacts|resume_fields|handler|ocr_scan)|"
+        r"(?:apps/intake/src/kadr_intake/(?:image_resume|image_contacts|resume_fields|work_block|handler|ocr_scan)|"
         r"apps/platform/src/kadr_platform/services/(?:documents|ocr_scan)|"
         r"apps/api/src/kadr_api/services/(?:candidates|duplicates)|"
         r"apps/api/src/kadr_api/api/internal|packages/py-common/src/kadr_common/ocr_scan|"
