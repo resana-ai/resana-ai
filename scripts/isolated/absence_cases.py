@@ -29,7 +29,17 @@ EXTRA = (
 
 
 def indicators(output, expected):
+    parts = {}
+    for key, sep in (("return_date", "-"), ("return_date_jalali", "/")):
+        target = expected.get(key)
+        if not target:
+            continue
+        actual = (output.get(key) or "").split(sep)
+        for i, name in enumerate(("year", "month", "day")):
+            parts[name + "_exact"] = len(actual) == 3 and actual[i] == target.split(sep)[i]
+        parts["date_supplied"] = bool(output.get(key))
     return {
+        **parts,
         "keys_exact": set(output) == set(expected),
         "gregorian_exact": "return_date" in output and output["return_date"] == expected["return_date"],
         "jalali_exact": "return_date_jalali" in output

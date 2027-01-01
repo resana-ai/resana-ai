@@ -297,10 +297,14 @@ async def device(browser, product, repo, issuer, web, side, db, actor, lang, wid
         path = urlsplit(response.url).path
         if req.resource_type == "document" and response.url.startswith(web + "/api/auth/callback"):
             view["callbacks"] += 1
-        if req.resource_type == "document" or req.method in ("POST", "PUT"):
+        if req.resource_type == "document" or req.method in ("POST", "PUT") or (
+            response.url.startswith(side + "/api/") and req.method == "GET"
+        ):
             if response.status >= 400:
                 view["http_errors"] += 1
                 view["last_status"] = response.status
+                view["last_request"] = req.method
+                view["failed_step"] = view["step"]
         if req.method == "POST" and response.url.startswith(web + "/") and response.ok:
             view["launches"] += 1
         if not (response.ok and response.url.startswith(side + "/")):
@@ -374,7 +378,11 @@ async def exercise_devices(product, repo, issuer, web, side, db, participant):
                   "--host-resolver-rules=MAP * ~NOTFOUND,EXCLUDE 127.0.0.1"],
         )
         try:
-            for lang, width in receipt.DEVICES:
+            for index, (lang, width) in enumerate(receipt.DEVICES):
+                # All four applicants share the same loopback address. Let the
+                # previous interview's 60-second room quota expire between them.
+                if product == "sohbat" and index:
+                    await asyncio.sleep(61)
                 async with participant() as actor:
                     await device(browser, product, repo, issuer, web, side, db, actor, lang, width)
         finally:
