@@ -286,6 +286,7 @@ def main():
             extra = {
                 "hire-nav": ("web_budget.py",),
                 "applicant-nav": ("seed.py",),
+                "team-nav": ("apply_fixture.py", "apply_views.mjs"),
                 "guest-nav": ("assessment.py", "conductor.py", "interview.py"),
             }
             for name in ("exercise.py", views, "launch.py", "receipt.py", "run.sh", *extra.get(task, ())):

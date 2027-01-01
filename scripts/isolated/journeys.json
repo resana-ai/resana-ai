@@ -2076,5 +2076,34 @@
     "source": [
       "apps/api/src/ahanroba_api/campaigns/capacity.py"
     ]
+  },
+  "tik-invitation": {
+    "product": "tik",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/unit/test_portal_links.py",
+      "apps/api/tests/integration/test_portal_locale.py",
+      "apps/api/tests/integration/test_reminder_lifecycle.py"
+    ],
+    "source": [
+      "apps/api/src/tik_api/services/messaging.py",
+      "apps/api/src/tik_api/services/requests.py",
+      "apps/api/src/tik_api/services/housekeeping.py",
+      "apps/api/src/tik_api/services/checks.py",
+      "apps/api/src/tik_api/services/references.py"
+    ]
+  },
+  "tik-back": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/portal",
+    "tests": [
+      "apps/portal/src/components/code-form.test.tsx",
+      "apps/portal/src/components/check-decisions.test.tsx"
+    ],
+    "source": [
+      "apps/portal/src/components/code-form.tsx"
+    ],
+    "prettier": true
   }
 }
