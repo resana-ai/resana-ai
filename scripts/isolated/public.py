@@ -71,15 +71,15 @@ def build(src, repo, row):
 
 
 @contextmanager
-def server(root):
+def server(root, host=HOST):
     with socket.socket() as sock:
         sock.bind((HOST, 0))
         port = sock.getsockname()[1]
-    origin = f"http://{HOST}:{port}"
+    origin = f"http://{host}:{port}"
     api = "http://127.0.0.1:25633"
     issuer = "http://127.0.0.1:25634"
     env = {
-        "NODE_ENV": "production", "ENVIRONMENT": "test", "HOSTNAME": HOST, "PORT": str(port),
+        "NODE_ENV": "production", "ENVIRONMENT": "test", "HOSTNAME": host, "PORT": str(port),
         "PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "TZ": "UTC",
         "NEXT_TELEMETRY_DISABLED": "1", "APP_URL": origin, "OIDC_ISSUER": issuer,
         "API_INTERNAL_URL": api, "PUBLIC_API_URL": api, "SESSION_SECRET": secrets.token_hex(32),
@@ -87,14 +87,14 @@ def server(root):
         "NIROO_WEB_API_INTERNAL_URL": api, "NIROO_WEB_IDENTITY_INTERNAL_URL": issuer,
         "NIROO_WEB_IDENTITY_PUBLIC_URL": issuer, "NIROO_WEB_SESSION_SECRET": secrets.token_hex(32),
     }
-    with sp.Popen(["node", "server.js"], cwd=root, env=env, stdout=sp.DEVNULL,
+    with sp.Popen(["node", "--dns-result-order=ipv4first", "server.js"], cwd=root, env=env, stdout=sp.DEVNULL,
                   stderr=sp.DEVNULL) as child:
         try:
             for _ in range(200):
                 if child.poll() is not None:
                     raise ChildProcessError
                 try:
-                    with socket.create_connection((HOST, port), timeout=1):
+                    with socket.create_connection((host, port), timeout=1):
                         break
                 except OSError:
                     time.sleep(0.1)
@@ -129,7 +129,13 @@ def main():
                     guides.fetch(repo, revision, source)
                     root = build(source, repo, row)
                     row["step"] = "serve"
-                    with server(root) as origin:
+                    if repo in {"kadr", "ahanroba"}:
+                        from urllib.parse import urlsplit
+                        from public_pages import landing_routes
+                        comparison = row["numeric_bind"] = {}
+                        with server(root) as numeric_origin:
+                            landing_routes(urlsplit(numeric_origin), repo, comparison)
+                    with server(root, "localhost" if repo in {"kadr", "ahanroba"} else HOST) as origin:
                         row["step"] = "browser"
                         browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
                         try:

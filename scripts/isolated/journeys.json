@@ -1119,5 +1119,20 @@
       "apps/api/src/fori_api/services/scheduling.py",
       "apps/api/src/fori_api/api/v1/branches.py"
     ]
+  },
+  "masir-planning": {
+    "product": "masir",
+    "kind": "web",
+    "web": "masir-web",
+    "tests": [
+      "masir-web/src/lib/planning-inputs.test.ts",
+      "masir-web/src/lib/mutations.test.ts",
+      "masir-web/src/components/goal-inputs.test.tsx"
+    ],
+    "source": [
+      "masir-web/src/lib/mutations.ts",
+      "masir-web/src/i18n/messages/en.json",
+      "masir-web/src/i18n/messages/fa.json"
+    ]
   }
 }
