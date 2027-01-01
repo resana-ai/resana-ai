@@ -27,6 +27,49 @@ and document styles, so this measures generalization to different synthetic
 people within that design. It cannot establish performance on arbitrary real
 applicants or replace a separately reviewed human evaluation.
 
+## Frozen Kadr evaluation, 1 January 2027
+
+The first holdout uses [Kadr ddaaa7f8e0](https://github.com/resana-ai/kadr/commit/ddaaa7f8e0660de1f0a193e0831f136602cacd17) on the generator and scorer in [de1f3d4](https://github.com/resana-ai/resana-ai/tree/de1f3d4294cf2b5c06fb44f3f71315f5f7f1c053/scripts/isolated).
+Open the holdout only after this application passes all eleven development checks.
+Preserve the first receipt even if the job fails.
+
+| Input | SHA-256 |
+| --- | --- |
+| corpus.py | `eb386ff5e2e13204ed2f4272899ab01f2b48dfe277725a76ee927bfe4d764776` |
+| benchmark.py | `bf75900849994a3f6c14d32af89581ff4dff27be8261438e331bde9291c36937` |
+| benchmark.sh | `686a4ef785b2fd09fcf40b2efa4c0c58a3ee815d645ef218ef7db1bf88e105d3` |
+| Kadr uv.lock | `31941218fd0954f1b5f1f876459c2a27668c7a25213e78357c4abb9fefda359d` |
+| Python image | `6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0` |
+| Tesseract Persian | `db1c0a91208aff00d3cf1ed2c1d23f76419afd5f024688b4f71adc3f2ce4a505` |
+| Tesseract English | `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2` |
+
+Use one clean OpenSandbox instance with 3 CPUs, 7 GiB, two document readers
+and one OpenMP thread per reader. The reference environment uses Python
+3.14.11, PostgreSQL 17.12, Tesseract 5.5.0 and the generator dependencies
+listed below. Record any observed drift. Upload all 300 files as ordered
+ZIPs within the staff upload limit, through the signed-in Kadr import path.
+The isolated harness uses in-process ASGI, a loopback file service, a
+memory relay and fresh PostgreSQL databases. Disable screening and outbound
+acknowledgements. Preserve every missing or rejected file in the denominator.
+
+1. Score name, phone, email and work history separately. Each field needs
+   F1 of at least 0.90. Count wrong values as both false positives and
+   false negatives. Apply the frozen Unicode, digit, spacing, domestic
+   phone and email case rules in `canonical`. Match whole work records,
+   including role, employer and both years, independent of order.
+2. Compare unordered pairs from automatic links and open reviews with the
+   60 known duplicates. Require precision of at least 0.98 and recall of
+   at least 0.90. Allow zero unjustified automatic joins and zero wrong
+   contacts marked deliverable.
+3. Use a single monotonic timer starting at the first upload. At least 285
+   files must have an admission response in under 120 seconds, confirmed by
+   committed receipts and signed-in cards. The 120 seconds covers all ZIPs.
+4. Require an empty second workspace and evidence that OCR ran. Keep
+   development diagnostics outside the holdout.
+
+These gates measure synthetic intake. They leave field accuracy on customer
+documents and throughput on deployed infrastructure unmeasured.
+
 ## Run only in the official OpenSandbox benchmark job
 
 Use the isolated launcher with the `benchmark` task. The job provisions a
