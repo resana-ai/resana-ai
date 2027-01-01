@@ -1,16 +1,19 @@
 """Stop between the model's persisted proposal and Core's ordinary dispatch."""
 
+import asyncio
 from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 import re
 from time import monotonic
 
+import httpx
 from sqlalchemy import select, text
 
 from actions import AGENT, PRODUCT, RUNS, snapshot
-from resana_core.agents import toolbox
+from resana_core.agents import service, toolbox
 from resana_core.agents.runtime import AgentWorker
+from resana_core.ai.router import ChatRequest
 from resana_core.i18n import Translator
 from resana_core.models import AgentRun, AgentToolCall, AiCall
 from resana_core.services import billing
@@ -19,6 +22,180 @@ MODEL = "Qwen3-4B"
 LOCAL = "local-cpu"
 ENDPOINT = "http://127.0.0.1:18191/v1"
 RESULT = Path("/work/registry") / (PRODUCT + "-trial.json")
+
+
+def label(value, permitted):
+    return value if isinstance(value, str) and value in permitted else "other"
+
+
+def attempt_class(attempt):
+    """Core's attempt records contain free text after the class. Never copy it."""
+    if attempt == "no time left for another model":
+        return "no_time_left"
+    prefix = MODEL + ": "
+    if not isinstance(attempt, str) or not attempt.startswith(prefix):
+        return "other"
+    kind = attempt[len(prefix):].partition(":")[0]
+    if kind.startswith("invalid output ("):
+        return "invalid_output"
+    return label(kind, {
+        "bad_request", "auth", "payment", "policy", "rate_limited", "not_found",
+        "timeout", "network", "server", "deadline", "circuit open",
+    })
+
+
+def amount(value):
+    return value if type(value) is int and 0 <= value <= 2_000_000 else None
+
+
+def response_counts(response):
+    """Inspect only metadata in the completed non-streaming HTTP response."""
+    if response is None:
+        return {"result": "no_response"}
+    result = {"http": response.status_code}
+    try:
+        data = response.json()
+    except (ValueError, httpx.ResponseNotRead):
+        return {**result, "result": "unreadable"}
+    if not isinstance(data, dict):
+        return {**result, "result": "unexpected_shape"}
+    usage = data.get("usage")
+    if isinstance(usage, dict):
+        result["prompt_tokens"] = amount(usage.get("prompt_tokens"))
+        result["completion_tokens"] = amount(usage.get("completion_tokens"))
+    error = data.get("error")
+    if error or response.is_error:
+        detail = error if isinstance(error, dict) else data
+        for source in (detail, data):
+            for key in ("n_prompt_tokens", "n_ctx"):
+                if (number := amount(source.get(key))) is not None:
+                    result[key] = number
+        # Llama releases differ in whether they use a dedicated error type.
+        kind = str(detail.get("type", "")).lower()
+        message = str(detail.get("message", "")).lower()
+        if "context" in kind or re.search(r"context (?:size|length|window)|n_ctx", message):
+            category = "context"
+        elif "template" in message or "jinja" in message:
+            category = "template"
+        elif "tool" in message or "function call" in message:
+            category = "tools"
+        elif "schema" in message or "grammar" in message:
+            category = "structured_output"
+        else:
+            category = "rejected" if response.is_client_error else "server_error"
+        return {**result, "result": category}
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        return {**result, "result": "no_choices"}
+    first = choices[0]
+    result["result"] = "choice_error" if first.get("error") else "choice"
+    result["finish"] = label(first.get("finish_reason"), {
+        "stop", "length", "tool_calls", "function_call", "content_filter",
+    })
+    return result
+
+
+async def missing_counts(body, need_tokens):
+    """Optional non-generating diagnostics, only after the worker has stopped."""
+    result = {}
+    try:
+        async with asyncio.timeout(6), httpx.AsyncClient(
+            base_url=ENDPOINT.removesuffix("/v1"), trust_env=False, follow_redirects=False,
+            timeout=3,
+        ) as client:
+            props = await client.get("/props")
+            if props.is_success:
+                settings = props.json().get("default_generation_settings", {})
+                result["slot_context"] = amount(settings.get("n_ctx"))
+            if need_tokens:
+                # Use exactly the messages, tools and options submitted to this llama server.
+                # Distinguish a separate count from the server's original prompt usage.
+                rendered = await client.post("/apply-template", json=body)
+                if not rendered.is_success:
+                    return {**result, "recount": "template_unavailable"}
+                prompt = rendered.json()["prompt"]
+                if not isinstance(prompt, str):
+                    return {**result, "recount": "template_unavailable"}
+                tokens = await client.post("/tokenize", json={
+                    "content": prompt, "add_special": True, "parse_special": True,
+                })
+                values = tokens.json().get("tokens") if tokens.is_success else None
+                if not isinstance(values, list):
+                    return {**result, "recount": "tokenizer_unavailable"}
+                result.update(recount="rendered", rendered_tokens=len(values))
+    except (TimeoutError, httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError):
+        result["recount"] = "unavailable"
+    return result
+
+
+@asynccontextmanager
+async def observed_chat(proof, rid):
+    """Passive hooks. Inspect HTTPX's buffered request/response only after _turn returns."""
+    client = proof.core.rt.ai.router._http
+    requests = []
+    responses = {}
+
+    async def outbound(request):
+        if request.method == "POST" and str(request.url) == ENDPOINT + "/chat/completions":
+            requests.append(request)
+
+    async def inbound(response):
+        if any(req is response.request for req in requests):
+            responses[id(response.request)] = response
+
+    hooks = client.event_hooks
+    hooks["request"].append(outbound)
+    hooks["response"].append(inbound)
+    phase = proof.row["phase"]
+    try:
+        yield
+    finally:
+        hooks["request"].remove(outbound)
+        hooks["response"].remove(inbound)
+        summary = {"phase": phase, "requests": []}
+        proof.row.setdefault("turns", []).append(summary)
+        try:
+            async with proof.core.rt.sessionmaker() as session:
+                run = await session.get(AgentRun, rid)
+                summary["state"] = label(run.status, {
+                    "running", "failed", "succeeded", "budget_exhausted", "cancelled",
+                    "awaiting_approval", "queued",
+                })
+                if run.status == "failed":
+                    summary["stop"] = label(await service.stop_reason(session, run), {
+                        "unavailable", "rate_limited", "provider_rejected", "interrupted",
+                    })
+                calls = await session.scalars(
+                    select(AiCall).filter_by(run_id=rid).order_by(AiCall.created_at)
+                )
+                summary["ledger"] = [
+                    {
+                        "status": label(call.status, {"invalid", "ok", "unavailable", "cancelled"}),
+                        "attempts": [attempt_class(a) for a in call.attempts],
+                        "latency_ms": amount(call.latency_ms),
+                    }
+                    for call in calls if call.id not in proof.seen
+                ]
+            recounts = {}
+            for request in requests:
+                info = response_counts(responses.get(id(request)))
+                summary["requests"].append(info)
+                body = json.loads(request.content)
+                messages, tools = body["messages"], body.get("tools") or []
+                info.update(
+                    body_bytes=len(request.content), messages=len(messages), tools=len(tools),
+                    max_tokens=amount(body.get("max_tokens")),
+                    core_estimate=ChatRequest(messages=messages, tools=tools).prompt_tokens(),
+                )
+                need_tokens = not (info.get("n_prompt_tokens") or info.get("prompt_tokens"))
+                if info["result"] != "choice" and (need_tokens or not info.get("n_ctx")):
+                    if request.content not in recounts:
+                        recounts[request.content] = await missing_counts(body, need_tokens)
+                    info.update(recounts[request.content])
+        except Exception:
+            # A diagnostic failure must not replace an actual worker error.
+            summary["diagnostic_incomplete"] = True
+        proof.mark(phase)
 
 
 def exact(left, right):
@@ -221,7 +398,8 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
 
     # Ordinary agent turn, with Core's own tool descriptions, ranking and history.
     proof.mark("selection")
-    assert await worker._turn(rid)
+    async with observed_chat(proof, rid):
+        assert await worker._turn(rid)
     state, _ = await worker._load(rid)
     proposal = state.last_assistant
     assert proposal and not state.results and len(state.steps) == 2
@@ -278,7 +456,8 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
     proof.mark("reply")
     # The two-step run gives a successful result one answer-only turn. A refusal
     # instead receives Core's local, deterministic acknowledgement.
-    assert await worker._turn(rid)
+    async with observed_chat(proof, rid):
+        assert await worker._turn(rid)
     state, _ = await worker._load(rid)
     reply = state.last_assistant
     assert reply.seq > proposal.seq and not state.unsettled() and not state.calls_of(reply)
