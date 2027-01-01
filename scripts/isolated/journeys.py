@@ -8,6 +8,7 @@ import re
 import secrets
 import shutil
 import subprocess as sp
+import tarfile
 import tempfile
 from time import monotonic
 from xml.etree import ElementTree as ET
@@ -133,6 +134,10 @@ def quality(src, case):
             ("typecheck", web, ["node_modules/.bin/tsc", "--noEmit"]),
         ]
 
+    if case.get("prettier"):
+        steps.append(("format", src, ["node_modules/.bin/prettier", "--check", *case.get("changed", paths)]))
+    if case["kind"] == "api":
+        steps.append(("mypy", src, [".venv/bin/mypy", *paths]))
     checks = {}
     for label, root, command in steps:
         result = invoke(root, *command, check=False)
@@ -141,7 +146,7 @@ def quality(src, case):
             # The command checks source only. Surface diagnostics without test data or variables.
             print(label, root.name)
             for line in result.stdout.splitlines()[:25]:
-                if re.search(r"(error TS\d+|would reformat|:[0-9]+:[0-9]+: |[eo]rror  )", line, re.I):
+                if re.search(r"(error TS\d+|would reformat|:[0-9]+:[0-9]+: |error: |[eo]rror  )", line, re.I):
                     print(line[:215])
     return checks
 
@@ -155,15 +160,33 @@ def exercise(product, case, directory, row, pnpm):
         path = src / name
         if path.resolve() != path or not path.is_file() or ".." in Path(name).parts:
             raise ValueError(f"Unexpected journey file {name}")
-    hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
+    submitted = {name: guides.digest(src / name) for name in paths}
     api = case["kind"] == "api"
     row.update(step="dependencies")
     if api:
-        invoke(src, "uv", "sync", "--locked", "--all-packages")
+        flags = [] if product == "resana-core" else ["--all-packages"]
+        invoke(src, "uv", "sync", "--locked", *flags)
     else:
         package = json.loads((src / case.get("web", "apps/web") / "package.json").read_bytes())
-        invoke(src, "node", pnpm, "--filter", package["name"] + "...", "install", "--ignore-scripts",
+        manager = json.loads((src / "package.json").read_bytes()).get("packageManager", "pnpm@12.14.0")
+        version = manager.removeprefix("pnpm@")
+        if version not in pnpm:
+            pnpm[version] = theme.npm("pnpm", version) / theme.PNPM[version]
+        filters = ["--filter", package["name"] + "..."]
+        if case.get("prettier"):
+            filters.extend(["--filter", "."])
+        invoke(src, "node", pnpm[version], *filters, "install", "--ignore-scripts",
                "--frozen-lockfile", "--prefer-offline")
+        if case.get("prettier") and case.get("changed"):
+            row["step"] = "prettier"
+            invoke(src, "node_modules/.bin/prettier", "--write", *case["changed"])
+
+    hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
+    row["formatted"] = {k: v for k, v in submitted.items() if v != hashes[k]}
+    if row["formatted"] and (
+        not case.get("prettier") or not row["formatted"].keys() <= set(case.get("changed", []))
+    ):
+        raise ValueError("Unexpected changes before running tests")
 
     def test(key):
         row.update(step=key)
@@ -209,18 +232,26 @@ def exercise(product, case, directory, row, pnpm):
 def main():
     cases = json.loads((guides.JOB / "journeys.json").read_bytes())
     guides.ROOT.mkdir(exist_ok=True)
-    pnpm = None
+    pnpm = {}
     if any(case["kind"] == "web" for case in cases.values()):
         os.environ["PATH"] = str(theme.npm("node-linux-x64", theme.NODE)) + ":" + os.environ["PATH"]
-        pnpm = theme.npm("pnpm", "12.14.0") / "pnpm.mjs"
     results = {}
-    for product, case in cases.items():
-        row = results[product] = dict(step="checkout", passed=False, base=case["base"],
+    for key, case in cases.items():
+        product = case.get("product", key)
+        row = results[key] = dict(product=product, step="checkout", passed=False, base=case["base"],
                                       revision=case["revision"], kind=case["kind"])
         try:
             with tempfile.TemporaryDirectory(dir=guides.ROOT) as folder:
                 exercise(product, case, Path(folder), row, pnpm)
+                if row["passed"] and row["formatted"]:
+                    with tarfile.open(guides.OUT / "formatted.tar", "a") as bundle:
+                        for name in row["formatted"]:
+                            path = Path(folder) / "candidate" / name
+                            if path.resolve() != path or not path.is_file():
+                                raise ValueError("Unexpected formatted path")
+                            bundle.add(path, arcname=f"{key}/{name}", recursive=False)
         except (ValueError, KeyError, OSError, sp.SubprocessError, ET.ParseError) as exc:
+            row["passed"] = False
             row["error"] = str(exc)[:180] if isinstance(exc, ValueError) else type(exc).__name__
         print(product, row.get("error"), row.get("checks"), row["passed"])
         REPORT.write_text(json.dumps(results, indent=2) + "\n")

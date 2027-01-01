@@ -122,11 +122,14 @@ def journeys(pairs):
         shutil.copyfile(SOURCE / file, JOB / file)
     selected = {}
     for pair in pairs:
-        repo, _, target = pair.partition("=")
-        if repo in selected or repo not in cases or repo not in PRODUCTS:
+        key, _, target = pair.partition("=")
+        if key in selected or key not in cases:
             raise ValueError("Unknown or duplicate journey")
+        case = cases[key]
+        repo = case.get("product", key)
+        if repo not in PRODUCTS:
+            raise ValueError("Unknown product")
         base = pin(repo)
-        case = cases[repo]
         record = {**case, "base": base, "revision": base}
         if target != "main":
             if not re.fullmatch("[a-f0-9]{40}", target):
@@ -143,7 +146,7 @@ def journeys(pairs):
                 raise ValueError(f"Recheck reviewed application and regression paths for {repo}")
             record.update(revision=target, changed=sorted(names))
         print(repo, record["base"], record["revision"])
-        selected[repo] = record
+        selected[key] = record
     (JOB / "journeys.json").write_text(json.dumps(selected, indent=2))
 
 

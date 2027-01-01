@@ -67,6 +67,9 @@ osb command run -t 50m -o raw "$sandbox" --argv -- bash -eu -c '
     if [[ "$1" == theme && -f output/theme.json && -f output/theme.tar.gz && ! -L output/theme.tar.gz ]]; then
       cp output/theme.tar.gz /tmp/failed/
     fi
+    if [[ "$1" == journeys && -f output/formatted.tar && ! -L output/formatted.tar ]]; then
+      cp output/formatted.tar /tmp/failed/
+    fi
     tar -C /tmp/failed -cf /tmp/result.tar .
   fi
   cd /tmp

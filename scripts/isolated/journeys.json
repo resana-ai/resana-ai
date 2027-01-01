@@ -174,5 +174,124 @@
       "services/jaryan-web/src/components/copilot-review.tsx"
     ],
     "web": "services/jaryan-web"
+  },
+  "fori-forms": {
+    "product": "fori",
+    "kind": "web",
+    "web": "apps/manager",
+    "prettier": true,
+    "tests": [
+      "apps/manager/src/components/action-form-progress.test.tsx",
+      "apps/manager/src/components/action-form.test.tsx"
+    ],
+    "source": [
+      "apps/manager/src/components/action-form.tsx"
+    ]
+  },
+  "moaref-forms": {
+    "product": "moaref",
+    "kind": "web",
+    "web": "apps/web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/components/action-form-progress.test.tsx",
+      "apps/web/src/components/action-form-recovery.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "vaght-forms": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/components/action-form-progress.test.tsx",
+      "apps/web/src/components/action-form.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "tik-forms": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/components/action-form-progress.test.tsx",
+      "apps/web/src/components/action-form.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "tavan-forms": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/components/action-form-progress.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "sohbat-forms": {
+    "product": "sohbat",
+    "kind": "web",
+    "web": "apps/web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/components/action-form-progress.test.tsx",
+      "apps/web/src/components/action-form.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "pazir-letters": {
+    "product": "pazir",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_probation_letters.py"
+    ],
+    "source": [
+      "apps/api/src/pazira_api/services/probation.py"
+    ]
+  },
+  "pazir-hr": {
+    "product": "pazir",
+    "kind": "web",
+    "prettier": true,
+    "tests": [
+      "apps/web/src/components/probation-decision.test.tsx",
+      "apps/web/src/components/letters.test.tsx",
+      "apps/web/src/components/start-review.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/probation/[id]/page.tsx",
+      "apps/web/src/components/probation-decision.tsx",
+      "apps/web/src/lib/actions.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "resana-core": {
+    "kind": "api",
+    "tests": [
+      "tests/unit/test_workspace_rules.py",
+      "tests/unit/test_notification_copy.py",
+      "tests/unit/test_schedule_windows.py"
+    ],
+    "source": [
+      "src/resana_core/services/schedule.py",
+      "src/resana_core/services/notices.py",
+      "src/resana_core/services/notify.py",
+      "src/resana_core/services/sendwindow.py",
+      "src/resana_core/services/outreach.py"
+    ]
   }
 }
