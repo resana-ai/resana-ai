@@ -2260,5 +2260,95 @@
       "apps/web/src/components/command-palette.tsx"
     ],
     "prettier": true
+  },
+  "shafaf-contribution-focus": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/me/contribution-focus.test.tsx",
+      "apps/web/src/components/me/contribution-list.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/me/contribution-list.tsx",
+      "apps/web/src/components/me/edit-dialogs.tsx"
+    ],
+    "prettier": true
+  },
+  "masir-dialog": {
+    "product": "masir",
+    "kind": "web",
+    "web": "masir-web",
+    "tests": [
+      "masir-web/src/components/command-focus.test.tsx",
+      "masir-web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "masir-web/src/components/command-palette.tsx"
+    ]
+  },
+  "jaryan-dialog": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/command-focus.test.tsx",
+      "services/jaryan-web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/components/command-palette.tsx"
+    ]
+  },
+  "jooya-dialog": {
+    "product": "jooya",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-focus.test.tsx",
+      "apps/web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx"
+    ]
+  },
+  "separ-dialog": {
+    "product": "separ",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-focus.test.tsx",
+      "apps/web/src/components/send-letter.test.tsx",
+      "apps/web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx",
+      "apps/web/src/components/send-letter.tsx"
+    ]
+  },
+  "vitrin-dialog": {
+    "product": "vitrin",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-focus.test.tsx",
+      "apps/web/src/app/[locale]/(app)/resumes/[id]/design-panel.test.tsx",
+      "apps/web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx",
+      "apps/web/src/app/[locale]/(app)/resumes/[id]/photos.tsx"
+    ]
+  },
+  "tajrobe-dialog": {
+    "product": "tajrobe",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-focus.test.tsx",
+      "apps/web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/command-palette.tsx"
+    ]
   }
 }
