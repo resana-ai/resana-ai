@@ -150,6 +150,19 @@ def _decisions(gray, text, expected, canonical, totals):
         event("no scope")
     if not job._consistent(source, dates):
         source_pairs = [known for line in source if (known := job._period(job._labeled(line, job._PERIODS) or line))]
+        for line in source:
+            normalized = job.normalize_fa(line)
+            others = [year for year in job._YEAR.findall(normalized) if year not in dates]
+            if not others:
+                continue
+            source_kind = ("period" if job._labeled(line, job._PERIODS)
+                           else "contact" if "@" in normalized
+                           else "interval" if any(sep in normalized for sep in ("تا", "-", "لغایت"))
+                           else "row" if ":" in normalized else "isolated")
+            wrong = min(sum(a != b for a, b in zip(year, date)) for year in others for date in dates)
+            places = sum(c.isdecimal() for c in normalized)
+            length = "pair" if places == 8 else "one" if places == 4 else "fragment"
+            event(f"conflicting {source_kind} {length} difference {wrong}")
         if source_pairs:
             event("valid range conflict")
         elif len(given) >= 2:
@@ -408,6 +421,7 @@ def report(inputs, parsed, labels, canonical):
         with Image.open(BytesIO(inputs[path]), formats=["JPEG"]) as scan:
             gray = aligned_scan(scan) or scan.convert("L")
         if hasattr(job, "_both_rows"):
+            _decisions(gray, doc.pages[0], labels[path]["work"][0], canonical, totals)
             _study(gray, doc.pages[0], totals, labels[path]["work"][0], canonical)
         value = _measure(gray, doc.pages[0], totals)
         if not value:
