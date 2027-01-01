@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Run inside the sandbox. Do not forward CI credentials or attach host directories.
+set -euo pipefail
+umask 077
+[[ "$PWD" == /work && "$#" == 2 && "$2" =~ ^[a-f0-9-]{36}$ ]]
+[[ -z "${GITHUB_TOKEN:-}${GH_TOKEN:-}${GITHUB_ACTIONS:-}" && ! -e /var/run/docker.sock ]]
+[[ "$(id -u)" == 0 && "$(uname -m)" == x86_64 ]]
+printf '%s\n' "$2" >.resana-opensandbox
+python - "$1" <<'PY'
+from datetime import datetime, timezone
+import json, platform, sys
+from pathlib import Path
+assert sys.version_info[:2] == (3,14)
+receipt = dict(task=sys.argv[1], python=platform.python_version(), arch=platform.machine(),
+               opensandbox="1.3.2", started=datetime.now(timezone.utc).isoformat())
+Path("output/runtime.json").write_text(json.dumps(receipt, indent=2) + "\n")
+print(json.dumps(receipt))
+PY
+case "$1" in
+  runtime) ;;
+  *) echo "Unknown task" >&2; exit 1 ;;
+esac

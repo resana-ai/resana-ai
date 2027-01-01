@@ -1,0 +1,50 @@
+name: OpenSandbox verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Verification to run in a fresh OpenSandbox
+        type: choice
+        options: [runtime]
+        default: runtime
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      TASK: ${{ inputs.task }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.13"
+      - name: Install the OpenSandbox server and CLI
+        run: |
+          python -m venv "$RUNNER_TEMP/server"
+          python -m venv "$RUNNER_TEMP/client"
+          "$RUNNER_TEMP/server/bin/pip" -q install opensandbox-server==1.3.2
+          "$RUNNER_TEMP/client/bin/pip" -q install opensandbox-cli==1.3.2 opensandbox==1.3.2
+      - name: Prepare public inputs
+        run: |
+          mkdir -p "$RUNNER_TEMP/payload/job"
+          cp scripts/isolated/verify.sh "$RUNNER_TEMP/payload/job/"
+      - name: Run checks in a disposable sandbox
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: bash scripts/isolated/launch.sh
+      - name: Save verified results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: verified-${{ inputs.task }}
+          path: ${{ runner.temp }}/result.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
