@@ -50,6 +50,14 @@ def scan_work(totals, document, expected, canonical):
     outcome = "missing" if actual is None else "exact" if actual == expected else "wrong"
     source = "image" if "experience" in document.fields else "text"
     totals["work_outcome"][outcome + " " + source] += 1
+    from importlib.util import find_spec
+
+    located = False
+    if len(document.pages) == 1 and find_spec("kadr_intake.work_block"):
+        from kadr_intake.work_block import locate_work_block
+
+        located = bool(locate_work_block(document.pages[0]))
+    totals["work_anchor"][outcome + " " + source + (" candidate" if located else " no anchor")] += 1
     if outcome == "exact" or len(expected) != 1:
         return
     row = expected[0]
@@ -75,7 +83,25 @@ def scan_work(totals, document, expected, canonical):
             else ("zero", "one", "pair", "many")[min(sum(counts), 3)])
     totals["work_years"][outcome + " " + date] += 1
     labels = (("role", reader._ROLES), ("company", reader._COMPANIES), ("dates", reader._PERIODS))
-    work = reader._work_lines(lines)
+    work = reader._work_lines(lines, scan=True)
+    for (key, names), value in zip(labels[:2], row[:2], strict=True):
+        seen = [canonical("name", text) for line in work if (text := reader._labeled(line, names))]
+        if len(seen) == 1:
+            state = "match" if seen[0] == value else "conflict"
+        elif seen:
+            state = "multiple"
+        else:
+            state = "value_only" if key not in missing else "absent"
+        totals["work_labels"][outcome + " " + key + " " + state] += 1
+    spans = [normalize_fa(text) for line in work if (text := reader._labeled(line, reader._PERIODS))]
+    if len(spans) == 1:
+        parts = re.findall("[0-9]+", spans[0])
+        state = ("pair" if len(parts) == 2 and all(len(x) == 4 for x in parts) else
+                 "fragment" if len(parts) == 2 else "single" if len(parts) == 1 else
+                 "none" if not parts else "split")
+    else:
+        state = "multiple" if spans else "absent"
+    totals["work_terms"][outcome + " " + state] += 1
     heading = any(reader._heading(line) in reader._HISTORY_KEYS for line in work)
     absent = [key for key, names in labels if not any(reader._labeled(line, names) for line in work)]
     if not heading:
@@ -99,7 +125,7 @@ def collect(labels, inputs, prepared, canonical):
         "email_errors", "pdf_reader_email", "pdf_reader_phone", "missed_pdf_phone_lines",
         "email_lines", "missed_layout_phone_lines", "scan_contact", "pdf_direction",
         "work_outcome", "work_errors", "work_unread", "work_years",
-        "work_absent_labels", "work_date_layout",
+        "work_absent_labels", "work_date_layout", "work_anchor", "work_labels", "work_terms",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):

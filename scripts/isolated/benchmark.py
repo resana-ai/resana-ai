@@ -326,6 +326,7 @@ def strong_binding(name, body, labels):
     fields = body["parsed"]["fields"]
     return (
         not name.endswith(".jpg") and not body["contacts_from_ocr"] and not body["phone_from_layout"]
+        and not body.get("email_from_layout", False)
         and all(0.7 <= fields.get(k, {}).get("confidence", 0) <= 1 for k in ("email", "phone"))
         and canonical("name", body["name"]) == labels[name]["name"]
         and [canonical("mobile", p) for p in body["phones"]] == [labels[name]["mobile"]]
