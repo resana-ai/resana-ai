@@ -159,20 +159,22 @@ async def tracked(page, lang, results, expected, prefix):
         await press(card.locator("[data-reset]"), lang)
         await expect(search).to_be_focused()
         await expect(rows).to_have_count(count)
-    # The general table has a five-column maximum. Distinguish a visible
-    # localized date from a date available in the step details alone.
-    if await card.locator('[data-order="next_action_at"]').count():
-        rendered = await page.evaluate(
-            """([locale, iso]) => new Intl.DateTimeFormat(locale,
-                {dateStyle:"medium", timeStyle:"short"}).format(new Date(iso))""",
-            ["en-GB" if lang == "en" else "fa-IR", item["next_action_at"]],
-        )
-        await expect(card.locator("tbody")).to_contain_text(rendered)
-        mark("filters", locale=lang, passed="date-column")
-    else:
-        step = page.locator('#cp-steps [data-kind="tool_result"]').filter(has_text=READS[1][0])
-        await expect(step.locator("pre")).to_contain_text(item["next_action_at"])
-        mark("filters", locale=lang, passed="date-in-step")
+    # A receipt available only inside the underlying run is insufficient.
+    column = card.locator('[data-order="next_action_at"]')
+    await expect(column).to_have_accessible_name(
+        "Next action" if lang == "en" else "اقدام بعدی"
+    )
+    rendered = await page.evaluate(
+        """([locale, iso]) => new Intl.DateTimeFormat(locale,
+            {dateStyle:"medium", timeStyle:"short"}).format(new Date(iso))""",
+        ["en-GB" if lang == "en" else "fa-IR", item["next_action_at"]],
+    )
+    cell = card.locator(f'tbody time[datetime="{item["next_action_at"]}"]')
+    await expect(cell).to_be_visible()
+    await expect(cell).to_have_text(rendered)
+    await expect(card.locator("tbody")).to_contain_text(STUDIO)
+    mark("filters", locale=lang, passed="date-column")
+
 
 
 async def detail(page, web, prefix, expected, lang):

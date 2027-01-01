@@ -86,6 +86,14 @@ async def jooya(page, rows, expected, prefix, lang):
     await expect(main.locator("h1")).to_have_text(opening["title"])
     waiting = "هنوز منتظر تأیید شماست" if lang == "fa" else "Still waiting for your approval"
     await expect(main.get_by_text(waiting, exact=True)).to_be_visible()
+    method = "روش ارسال" if lang == "fa" else "Delivery method"
+    await expect(main.get_by_text(method, exact=True)).to_be_visible()
+    if draft["channel"] == "resana_apply":
+        route = "از طریق رسانا" if lang == "fa" else "Through Resana"
+    else:
+        route = "خودتان می‌فرستید" if lang == "fa" else "You send it yourself"
+    await expect(main.get_by_text(route, exact=True)).to_be_visible()
+    await expect(main.get_by_text("Sent by you", exact=True)).to_have_count(0)
     await expect(main.get_by_text(letter.strip(), exact=True)).to_be_visible()
     await check_fit(page)
 

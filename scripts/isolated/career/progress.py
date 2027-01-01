@@ -11,7 +11,7 @@ STAGES = (
     "fixtures", "save", "unsave", "tracker", "contact", "reject", "approve",
     "library", "profile", "opportunities", "applications", "draft-request", "draft-record",
     "decline-draft", "browser", "select", "launch",
-    "playbook", "render", "filters", "date-column", "date-in-step", "web", "detail",
+    "playbook", "render", "filters", "date-column", "web", "detail",
     "unchanged", "cleanup", "complete",
 )
 
