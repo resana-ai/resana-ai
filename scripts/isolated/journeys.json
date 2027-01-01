@@ -43,10 +43,20 @@
   "vitrin": {
     "kind": "web",
     "tests": [
-      "apps/web/src/components/action-form.test.tsx"
+      "apps/web/src/components/action-form.test.tsx",
+      "apps/web/src/lib/mutations.test.ts",
+      "apps/web/src/app/[locale]/(app)/resumes/[id]/editor.test.tsx",
+      "apps/web/src/app/[locale]/(app)/resumes/[id]/questions.test.tsx",
+      "apps/web/src/app/[locale]/(app)/letters/[id]/letter-text.test.tsx"
     ],
     "source": [
-      "apps/web/src/components/action-form.tsx"
+      "apps/web/src/components/action-form.tsx",
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/app/[locale]/(app)/resumes/[id]/editor.tsx",
+      "apps/web/src/app/[locale]/(app)/resumes/[id]/questions.tsx",
+      "apps/web/src/app/[locale]/(app)/letters/[id]/letter-text.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
     ]
   },
   "separ": {
@@ -127,5 +137,42 @@
       "apps/api/tests/integration/test_employer_workspace.py",
       "apps/api/tests/integration/test_content_flow.py"
     ]
+  },
+  "masir": {
+    "kind": "web",
+    "tests": [
+      "masir-web/src/components/action-form.test.tsx",
+      "masir-web/src/components/assistant-launcher.test.tsx",
+      "masir-web/src/components/copilot-review.test.tsx"
+    ],
+    "source": [
+      "masir-web/src/components/action-form.tsx",
+      "masir-web/src/components/assistant-launcher.tsx",
+      "masir-web/src/components/copilot-review.tsx"
+    ],
+    "web": "masir-web"
+  },
+  "jooya": {
+    "kind": "web",
+    "tests": [
+      "apps/web/src/components/action-form.test.tsx",
+      "apps/web/src/components/copilot-review.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx",
+      "apps/web/src/components/copilot-review.tsx"
+    ]
+  },
+  "jaryan": {
+    "kind": "web",
+    "tests": [
+      "services/jaryan-web/src/components/action-form.test.tsx",
+      "services/jaryan-web/src/components/copilot-review.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/components/action-form.tsx",
+      "services/jaryan-web/src/components/copilot-review.tsx"
+    ],
+    "web": "services/jaryan-web"
   }
 }

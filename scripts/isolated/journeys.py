@@ -91,11 +91,11 @@ def api_suite(slug, src, tests, output):
                    len(cases) - len(failed) - len(errors) - skipped, failed, skipped, errors)
 
 
-def web_suite(src, tests, output):
+def web_suite(src, case, output):
     report = output.with_suffix(".json")
-    web = src / "apps/web"
+    web = src / case.get("web", "apps/web")
     result = invoke(web, "node_modules/.bin/vitest", "run",
-                    *(Path(t).relative_to("apps/web") for t in tests),
+                    *((src / t).relative_to(web) for t in case["tests"]),
                     "--maxWorkers=1", "--reporter=json", f"--outputFile={report}", check=False)
     if not report.is_file():
         raise ValueError(f"Missing Vitest report, exit {result.returncode}")
@@ -124,10 +124,10 @@ def quality(src, case):
             ("format", src, [".venv/bin/ruff", "format", "--check", *paths]),
         ]
     else:
-        web = src / "apps/web"
+        web = src / case.get("web", "apps/web")
         steps = [
             ("eslint", web, ["node_modules/.bin/eslint", *(
-                str(Path(p).relative_to("apps/web")) for p in paths if p.endswith((".ts", ".tsx"))
+                str((src / p).relative_to(web)) for p in paths if p.endswith((".ts", ".tsx"))
             )]),
             ("typegen", web, ["node_modules/.bin/next", "typegen"]),
             ("typecheck", web, ["node_modules/.bin/tsc", "--noEmit"]),
@@ -161,14 +161,15 @@ def exercise(product, case, directory, row, pnpm):
     if api:
         invoke(src, "uv", "sync", "--locked", "--all-packages")
     else:
-        invoke(src, "node", pnpm, "--filter", "web...", "install", "--ignore-scripts",
+        package = json.loads((src / case.get("web", "apps/web") / "package.json").read_bytes())
+        invoke(src, "node", pnpm, "--filter", package["name"] + "...", "install", "--ignore-scripts",
                "--frozen-lockfile", "--prefer-offline")
 
     def test(key):
         row.update(step=key)
         path = directory / key
         row[key] = (api_suite(product, src, case["tests"], path)
-                    if api else web_suite(src, case["tests"], path))
+                    if api else web_suite(src, case, path))
         print(product, key, json.dumps(row[key])[:1600])
 
     if case["base"] != case["revision"]:
