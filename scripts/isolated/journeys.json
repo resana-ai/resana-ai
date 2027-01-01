@@ -1874,5 +1874,31 @@
     "source": [
       "services/jaryan-api/app/mcp/tools.py"
     ]
+  },
+  "core-niroo-phone": {
+    "product": "resana-core",
+    "kind": "api",
+    "tests": [
+      "tests/integration/test_niroo_phone.py"
+    ],
+    "source": [
+      "src/resana_core/services/oauth.py"
+    ]
+  },
+  "niroo-owner": {
+    "product": "niroo",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_owner_phone.py",
+      "apps/api/tests/integration/test_hire_flow.py",
+      "apps/api/tests/integration/test_core_events.py",
+      "apps/api/tests/integration/test_core_gateway.py"
+    ],
+    "source": [
+      "packages/py-common/src/niroo_common/security.py",
+      "apps/api/src/niroo_api/api/deps.py",
+      "apps/api/src/niroo_api/services/approvals.py",
+      "apps/api/src/niroo_api/services/hires.py"
+    ]
   }
 }
