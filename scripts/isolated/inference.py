@@ -14,8 +14,6 @@ from urllib.request import ProxyHandler, build_opener
 from xml.etree import ElementTree
 
 import guides
-import shared_cases
-import hire_cases
 from journeys import database
 from registry import CORE, ROOT, assemble, inputs
 
@@ -32,8 +30,6 @@ ASSETS = {
     ),
 }
 CASES = {
-    **shared_cases.GROUPS,
-    **hire_cases.GROUPS,
     "kadr": ["kadr/field_reader", "kadr/job_writer"],
     "absence": ["ahanroba/ooo_date_extractor"],
     "hire": ["kadr/job_brief", "ahanroba/ooo_date_extractor", "fori/ad_polish"],
@@ -122,7 +118,11 @@ def main():
     assert Path.cwd() == Path("/work") and json.loads((guides.OUT / "runtime.json").read_text())["task"] == "inference"
     pins = inputs()
     suite = (guides.JOB / "inference-suite").read_text().strip()
-    names = ["prompts/" + p for p in CASES[suite]]
+    # The separate career runner reuses only the model server, never these fixtures.
+    import hire_cases
+    import shared_cases
+    suites = {**CASES, **hire_cases.GROUPS, **shared_cases.GROUPS}
+    names = ["prompts/" + p for p in suites[suite]]
     expected = 2 * len(names) + {"absence": 6, "guided": 2}.get(suite, 0)
     started = monotonic()
     result = dict(passed=False, revisions=pins, suite=suite, artifacts={}, scope="Local CPU model in OpenSandbox only")
