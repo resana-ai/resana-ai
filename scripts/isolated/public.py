@@ -71,7 +71,7 @@ def build(src, repo, row):
 
 
 @contextmanager
-def server(root, host=HOST, *, bind=None):
+def server(root, host=HOST, *, bind=None, launcher=None):
     with socket.socket() as sock:
         sock.bind((HOST, 0))
         port = sock.getsockname()[1]
@@ -87,7 +87,8 @@ def server(root, host=HOST, *, bind=None):
         "NIROO_WEB_API_INTERNAL_URL": api, "NIROO_WEB_IDENTITY_INTERNAL_URL": issuer,
         "NIROO_WEB_IDENTITY_PUBLIC_URL": issuer, "NIROO_WEB_SESSION_SECRET": secrets.token_hex(32),
     }
-    with sp.Popen(["node", "--dns-result-order=ipv4first", "server.js"], cwd=root, env=env, stdout=sp.DEVNULL,
+    args = ["node", launcher] if launcher else ["node", "--dns-result-order=ipv4first", "server.js"]
+    with sp.Popen(args, cwd=root, env=env, stdout=sp.DEVNULL,
                   stderr=sp.DEVNULL) as child:
         try:
             for _ in range(200):
@@ -136,8 +137,20 @@ def main():
                         with server(root) as numeric_origin:
                             landing_routes(urlsplit(numeric_origin), repo, comparison)
                         local = row["named_bind"] = {}
-                        with server(root, "localhost") as named_origin:
+                        entry = source / "scripts/preview-web.mjs"
+                        launcher = entry if entry.is_file() else None
+                        if launcher:
+                            for path in ("public", ".next/static"):
+                                shutil.rmtree(root / path)
+                            local["preview"] = True
+                        with server(root, "localhost", launcher=launcher) as named_origin:
                             landing_routes(urlsplit(named_origin), repo, local)
+                            for sample in local["landing_routes"]:
+                                if sample["path"].startswith("/en/"):
+                                    assert sample["status"] in (307, 308)
+                                    assert sample["to"] == sample["path"][3:]
+                                else:
+                                    assert sample["status"] == 200
                     # Match the Dockerfile inside the isolated container. All client
                     # requests still use loopback and the random port is unpublished.
                     with server(root, bind="0.0.0.0") as origin:

@@ -34,6 +34,7 @@ for file in \
   apps/intake/tests/test_{work_forms,work_block,printed_job,printed_years,scan_reading,scan_period,scan_identity}.py; do
   if [[ -f "$file" ]]; then checked+=("$file"); fi
 done
+.venv/bin/python scripts/check_no_comments.py
 .venv/bin/ruff check "${checked[@]}"
 .venv/bin/ruff format --check "${checked[@]}"
 .venv/bin/mypy -p kadr_intake -p kadr_api -p kadr_platform -p kadr_common

@@ -1422,5 +1422,34 @@
       "src/resana_core/web/static/app.js"
     ],
     "browser": true
+  },
+  "vaght-guest": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/app/availability/hours.test.ts",
+      "apps/web/src/app/[locale]/(public)/b/[token]/page.test.tsx",
+      "apps/web/src/components/guide-interactions.test.tsx",
+      "apps/web/src/components/booking-flow.test.tsx",
+      "apps/web/src/app/[locale]/app/links/links.test.tsx",
+      "apps/web/src/components/manage-actions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/app/availability/actions.ts",
+      "apps/web/src/app/[locale]/app/availability/editors.tsx",
+      "apps/web/src/app/[locale]/(public)/b/[token]/page.tsx",
+      "apps/web/src/app/[locale]/(public)/b/[token]/reschedule/page.tsx",
+      "apps/web/src/components/manage-actions.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json",
+      "apps/web/src/lib/features.ts",
+      "apps/web/src/app/[locale]/docs/page.tsx",
+      "apps/web/src/components/product-guide.tsx",
+      "apps/web/src/components/booking-flow.tsx",
+      "apps/web/src/components/phone-call.tsx",
+      "apps/web/src/app/[locale]/app/links/links.tsx"
+    ],
+    "prettier": true
   }
 }
