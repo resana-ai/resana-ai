@@ -21,9 +21,9 @@ PG = Path("/usr/lib/postgresql/17/bin")
 REPORT = guides.OUT / "journeys.json"
 
 
-def invoke(repo, *args, env=None, check=True):
+def invoke(repo, *args, env=None, check=True, timeout=600):
     result = sp.run(args, cwd=repo, env=env, stdout=sp.PIPE, stderr=sp.STDOUT,
-                    timeout=600, text=True, errors="replace")
+                    timeout=timeout, text=True, errors="replace")
     if check and result.returncode:
         raise ValueError(f"{Path(args[0]).name} exited {result.returncode}")
     return result
@@ -113,9 +113,12 @@ def summary(code, total, passed, failed, skipped, errors):
 def api_suite(slug, src, tests, output):
     name = "pazira" if slug == "pazir" else slug
     report = output.with_suffix(".xml")
+    # This suite visits all 17 product directories and their chapters in four
+    # layouts. Keep the per-action timeouts in the browser unchanged.
+    budget = 1800 if "tests/integration/test_guide_navigation.py" in tests else 600
     with database(name) as urls:
         result = invoke(src, ".venv/bin/python", "-m", "pytest", "-q", "--tb=short",
-                        "--junitxml", report, *tests, env={**os.environ, **urls}, check=False)
+                        "--junitxml", report, *tests, env={**os.environ, **urls}, check=False, timeout=budget)
     if not report.is_file():
         raise ValueError(f"Missing pytest report, exit {result.returncode}")
     tree = ET.parse(report)

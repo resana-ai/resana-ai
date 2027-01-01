@@ -731,5 +731,22 @@
       "apps/api/src/pazira_api/services/start_dates.py",
       "apps/api/src/pazira_api/migrations/versions/0011_fixed_task_deadlines.py"
     ]
+  },
+  "tajrobe-time": {
+    "product": "tajrobe",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/lib/mutations.test.ts",
+      "apps/web/src/components/hours-roundtrip.test.tsx",
+      "apps/web/src/components/availability.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json",
+      "apps/web/src/app/[locale]/(app)/mentor/availability/hours-form.tsx",
+      "apps/web/src/app/[locale]/(app)/mentor/availability/page.tsx"
+    ]
   }
 }
