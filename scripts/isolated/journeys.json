@@ -466,5 +466,22 @@
     "tests": [
       "apps/web/src/i18n/messages.test.ts"
     ]
+  },
+  "niroo-public": {
+    "product": "niroo",
+    "kind": "web",
+    "prettier": true,
+    "source": [
+      "apps/web/src/app/[locale]/(app)/layout.tsx",
+      "apps/web/src/styles/globals.css",
+      "apps/web/src/styles/workspace.css",
+      "apps/web/src/components/apply-card.tsx",
+      "apps/web/src/components/apply-form.tsx"
+    ],
+    "tests": [
+      "apps/web/tests/unit/apply-card.test.tsx",
+      "apps/web/tests/unit/landing-scene.test.tsx",
+      "apps/web/tests/unit/guide-art.test.tsx"
+    ]
   }
 }
