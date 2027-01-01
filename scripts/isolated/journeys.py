@@ -1,0 +1,231 @@
+"""Replay selected user workflows in a disposable sandbox, with aggregate receipts."""
+
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess as sp
+import tempfile
+from time import monotonic
+from xml.etree import ElementTree as ET
+
+import guides
+import theme
+
+PG = Path("/usr/lib/postgresql/17/bin")
+REPORT = guides.OUT / "journeys.json"
+
+
+def invoke(repo, *args, env=None, check=True):
+    result = sp.run(args, cwd=repo, env=env, stdout=sp.PIPE, stderr=sp.STDOUT,
+                    timeout=600, text=True, errors="replace")
+    if check and result.returncode:
+        raise ValueError(f"{Path(args[0]).name} exited {result.returncode}")
+    return result
+
+
+@contextmanager
+def database(product):
+    """Create a PostgreSQL cluster per test run, including the pre-fix run."""
+    with tempfile.TemporaryDirectory(dir="/tmp") as temp:
+        base = Path(temp)
+        password = secrets.token_hex(24)
+        key = base / "password"
+        key.write_text(password + "\n")
+        for path in (key, base):
+            shutil.chown(path, user="postgres", group="postgres")
+
+        def pg(tool, *args):
+            invoke("/tmp", "runuser", "-u", "postgres", "--", PG / tool, *args)
+
+        pg("initdb", "-D", base / "data", "--locale=C.UTF-8", "--auth-local=peer",
+           "--auth-host=scram-sha-256", f"--pwfile={key}")
+        key.unlink()
+        ctl = ("-D", base / "data", "-w")
+        pg("pg_ctl", *ctl, "-l", base / "log", "-o", f"-h 127.0.0.1 -p 25480 -k {base}", "start")
+        try:
+            db = "test_" + product + "_workflows"
+            pg("createdb", "-h", base, "-p", "25480", db)
+            host = f"postgres:{password}@127.0.0.1:25480"
+            yield {
+                "TEST_DISPOSABLE_POSTGRES": f"postgresql+asyncpg://{host}/{db}",
+                product.upper() + "_TEST_PG_ADMIN": f"postgresql://{host}/postgres",
+            }
+        finally:
+            pg("pg_ctl", *ctl, "-m", "fast", "stop")
+
+
+def summary(code, total, passed, failed, skipped, errors):
+    return dict(exit=code, total=total, passed=passed, skipped=skipped, failed=failed,
+                errors=errors, ok=code == 0 and total == passed and passed > 0)
+
+
+def api_suite(slug, src, tests, output):
+    name = "pazira" if slug == "pazir" else slug
+    report = output.with_suffix(".xml")
+    with database(name) as urls:
+        result = invoke(src, ".venv/bin/python", "-m", "pytest", "-q", "--tb=short",
+                        "--junitxml", report, *tests, env={**os.environ, **urls}, check=False)
+    if not report.is_file():
+        raise ValueError(f"Missing pytest report, exit {result.returncode}")
+    tree = ET.parse(report)
+    cases = list(tree.iter("testcase"))
+    failed, errors = [], []
+    for case in cases:
+        key = case.get("name", "").split("[")[0]
+        name = key if re.fullmatch("test_[a-z0-9_]+", key) else "collection"
+        for tag, rows in (("error", errors), ("failure", failed)):
+            for node in case.findall(tag):
+                body = (node.text or "") + "\n" + node.get("message", "")
+                rows.append({
+                    "test": name,
+                    "lines": re.findall(r"([a-zA-Z_][a-zA-Z_0-9]*[.]py:[0-9]+)", body)[-4:],
+                    "errors": sorted(set(re.findall(r"\b[A-Z][a-zA-Z]*(?:Exception|Error)\b", body)))[:4],
+                    "assertion": "assert " in body or "AssertionError" in body,
+                })
+    skipped = len(list(tree.iter("skipped")))
+    return summary(result.returncode, len(cases),
+                   len(cases) - len(failed) - len(errors) - skipped, failed, skipped, errors)
+
+
+def web_suite(src, tests, output):
+    report = output.with_suffix(".json")
+    web = src / "apps/web"
+    result = invoke(web, "node_modules/.bin/vitest", "run",
+                    *(Path(t).relative_to("apps/web") for t in tests),
+                    "--maxWorkers=1", "--reporter=json", f"--outputFile={report}", check=False)
+    if not report.is_file():
+        raise ValueError(f"Missing Vitest report, exit {result.returncode}")
+    data = json.loads(report.read_bytes())
+    failed, errors = [], []
+    for file in data["testResults"]:
+        if not file["assertionResults"]:
+            errors.append(Path(file["name"]).name)
+        for index, test in enumerate(file["assertionResults"], start=1):
+            if test["status"] == "failed":
+                body = " ".join(test["failureMessages"])
+                failed.append({
+                    "file": Path(file["name"]).name, "case": index,
+                    "lines": re.findall(r"([a-zA-Z0-9_-]+[.]test[.]tsx?:[0-9]+)", body)[-3:],
+                    "errors": sorted(set(re.findall(r"\b[A-Z][a-zA-Z]*Error\b", body)))[:4],
+                })
+    return summary(result.returncode, data["numTotalTests"], data["numPassedTests"],
+                   failed, data["numPendingTests"] + data.get("numTodoTests", 0), errors)
+
+
+def quality(src, case):
+    paths = case["tests"] + case["source"]
+    if case["kind"] == "api":
+        steps = [
+            ("lint", src, [".venv/bin/ruff", "check", "--output-format=concise", *paths]),
+            ("format", src, [".venv/bin/ruff", "format", "--check", *paths]),
+        ]
+    else:
+        web = src / "apps/web"
+        steps = [
+            ("eslint", web, ["node_modules/.bin/eslint", *(
+                str(Path(p).relative_to("apps/web")) for p in paths if p.endswith((".ts", ".tsx"))
+            )]),
+            ("typegen", web, ["node_modules/.bin/next", "typegen"]),
+            ("typecheck", web, ["node_modules/.bin/tsc", "--noEmit"]),
+        ]
+
+    checks = {}
+    for label, root, command in steps:
+        result = invoke(root, *command, check=False)
+        checks[label] = result.returncode == 0
+        if result.returncode:
+            # The command checks source only. Surface diagnostics without test data or variables.
+            print(label, root.name)
+            for line in result.stdout.splitlines()[:25]:
+                if re.search(r"(error TS\d+|would reformat|:[0-9]+:[0-9]+: |[eo]rror  )", line, re.I):
+                    print(line[:215])
+    return checks
+
+
+def exercise(product, case, directory, row, pnpm):
+    started = monotonic()
+    src = directory / "candidate"
+    guides.fetch(product, case["revision"], src)
+    paths = case["source"] + case["tests"]
+    for name in paths:
+        path = src / name
+        if path.resolve() != path or not path.is_file() or ".." in Path(name).parts:
+            raise ValueError(f"Unexpected journey file {name}")
+    hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
+    api = case["kind"] == "api"
+    row.update(step="dependencies")
+    if api:
+        invoke(src, "uv", "sync", "--locked", "--all-packages")
+    else:
+        invoke(src, "node", pnpm, "--filter", "web...", "install", "--ignore-scripts",
+               "--frozen-lockfile", "--prefer-offline")
+
+    def test(key):
+        row.update(step=key)
+        path = directory / key
+        row[key] = (api_suite(product, src, case["tests"], path)
+                    if api else web_suite(src, case["tests"], path))
+        print(product, key, json.dumps(row[key])[:1600])
+
+    if case["base"] != case["revision"]:
+        base = directory / "baseline"
+        guides.fetch(product, case["base"], base)
+        originals = {}
+        for name in case["source"]:
+            if name in case["changed"]:
+                path = src / name
+                originals[path] = path.read_bytes()
+                if (base / name).is_file():
+                    shutil.copyfile(base / name, path)
+                else:
+                    path.unlink()
+        try:
+            test("before")
+        finally:
+            for path, data in originals.items():
+                path.write_bytes(data)
+        shutil.rmtree(base)
+    test("after")
+    row["step"] = "quality"
+    row["checks"] = quality(src, case)
+    if any(guides.digest(src / name) != digest for name, digest in hashes.items()):
+        raise ValueError("The test run changed submitted files")
+    before = row.get("before")
+    reproduced = before is None or (
+        before["exit"] == 1 and bool(before["failed"]) and not before["errors"]
+        and not before["skipped"] and before["total"] == row["after"]["total"]
+    )
+    row.update(
+        step="evaluated", seconds=round(monotonic() - started, 2),
+        passed=reproduced and row["after"]["ok"] and all(row["checks"].values()),
+    )
+
+
+def main():
+    cases = json.loads((guides.JOB / "journeys.json").read_bytes())
+    guides.ROOT.mkdir(exist_ok=True)
+    pnpm = None
+    if any(case["kind"] == "web" for case in cases.values()):
+        os.environ["PATH"] = str(theme.npm("node-linux-x64", theme.NODE)) + ":" + os.environ["PATH"]
+        pnpm = theme.npm("pnpm", "12.14.0") / "pnpm.mjs"
+    results = {}
+    for product, case in cases.items():
+        row = results[product] = dict(step="checkout", passed=False, base=case["base"],
+                                      revision=case["revision"], kind=case["kind"])
+        try:
+            with tempfile.TemporaryDirectory(dir=guides.ROOT) as folder:
+                exercise(product, case, Path(folder), row, pnpm)
+        except (ValueError, KeyError, OSError, sp.SubprocessError, ET.ParseError) as exc:
+            row["error"] = str(exc)[:180] if isinstance(exc, ValueError) else type(exc).__name__
+        print(product, row.get("error"), row.get("checks"), row["passed"])
+        REPORT.write_text(json.dumps(results, indent=2) + "\n")
+    if not results or not all(row["passed"] for row in results.values()):
+        raise SystemExit("One or more workflow checks are incomplete")
+
+
+if __name__ == "__main__":
+    main()

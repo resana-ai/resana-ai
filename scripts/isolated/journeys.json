@@ -1,0 +1,108 @@
+{
+  "fori": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_funnel_channels.py"
+    ],
+    "source": [
+      "apps/api/src/fori_api/services/analytics.py"
+    ]
+  },
+  "moaref": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_report_windows.py"
+    ],
+    "source": [
+      "apps/api/src/moaref_api/services/reports.py",
+      "apps/api/src/moaref_api/api/v1/reports.py"
+    ]
+  },
+  "vaght": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_booking_approval.py",
+      "apps/api/tests/integration/test_reminders_privacy.py"
+    ],
+    "source": [
+      "apps/api/src/vaght_api/services/bookings.py",
+      "apps/api/src/vaght_api/services/reminders.py"
+    ]
+  },
+  "tavan": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_employer_flow.py",
+      "apps/api/tests/integration/test_every_tool.py"
+    ],
+    "source": [
+      "apps/api/src/tavan_api/services/invitations.py",
+      "apps/api/src/tavan_api/api/v1/invitations.py"
+    ]
+  },
+  "vitrin": {
+    "kind": "web",
+    "tests": [
+      "apps/web/src/components/action-form.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx"
+    ]
+  },
+  "separ": {
+    "kind": "web",
+    "tests": [
+      "apps/web/src/components/action-form.test.tsx",
+      "apps/web/src/components/send-letter.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx",
+      "apps/web/src/app/[locale]/(app)/letters/[id]/page.tsx",
+      "apps/web/src/components/send-letter.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "tajrobe": {
+    "kind": "web",
+    "tests": [
+      "apps/web/src/components/action-form.test.tsx",
+      "apps/web/src/components/upload.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/action-form.tsx",
+      "apps/web/src/components/upload.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "pazir": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_report_dates.py"
+    ],
+    "source": [
+      "apps/api/src/pazira_api/services/lifecycle.py",
+      "apps/api/src/pazira_api/services/reports.py"
+    ]
+  },
+  "sohbat": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_practice_reminders.py",
+      "apps/api/tests/integration/test_events_and_jobs.py"
+    ],
+    "source": [
+      "apps/api/src/sohbat_api/jobs/tasks.py"
+    ]
+  },
+  "kadr": {
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_report_cohorts.py"
+    ],
+    "source": [
+      "apps/api/src/kadr_api/services/reports.py"
+    ]
+  }
+}

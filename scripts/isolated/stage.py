@@ -112,12 +112,47 @@ def preview(revisions, pairs):
         revisions[repo] = sha
 
 
+def journeys(pairs):
+    """Pin previously reviewed paths. Never load a candidate on the GitHub runner."""
+    if not 1 <= len(pairs) <= 10:
+        raise ValueError("Specify one to ten journeys as repo=main or repo=commit")
+    cases = json.loads((SOURCE / "journeys.json").read_bytes())
+    scripts("journeys")
+    for file in ("guides.py", "theme.py", "refine.py"):
+        shutil.copyfile(SOURCE / file, JOB / file)
+    selected = {}
+    for pair in pairs:
+        repo, _, target = pair.partition("=")
+        if repo in selected or repo not in cases or repo not in PRODUCTS:
+            raise ValueError("Unknown or duplicate journey")
+        base = pin(repo)
+        case = cases[repo]
+        record = {**case, "base": base, "revision": base}
+        if target != "main":
+            if not re.fullmatch("[a-f0-9]{40}", target):
+                raise ValueError("Use main or a full preview commit")
+            commit = json.loads(subprocess.check_output(
+                ["gh", "api", f"repos/resana-ai/{repo}/commits/{target}"], timeout=50,
+            ))
+            if commit["sha"] != target or [p["sha"] for p in commit["parents"]] != [base]:
+                raise ValueError(f"Refresh the {repo} preview against current main")
+            names = {f["filename"] for f in commit["files"]}
+            if (not names <= set(case["tests"] + case["source"])
+                    or not names.intersection(case["tests"]) or not names.intersection(case["source"])
+                    or any(f["status"] not in {"added", "modified"} for f in commit["files"])):
+                raise ValueError(f"Recheck reviewed application and regression paths for {repo}")
+            record.update(revision=target, changed=sorted(names))
+        print(repo, record["base"], record["revision"])
+        selected[repo] = record
+    (JOB / "journeys.json").write_text(json.dumps(selected, indent=2))
+
+
 def main():
     task = os.environ["TASK"]
     pairs = os.environ.get("RELEASES", "").split()
     previews = os.environ.get("PREVIEWS", "").split()
-    if previews and task not in {"screens", "guides"}:
-        raise ValueError("Guide revisions only apply to guides or screens")
+    if previews and task not in {"screens", "guides", "journeys"}:
+        raise ValueError("Previews only apply to guides, screens and journeys")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")
     if len(PRODUCTS) != 18 or not all(re.fullmatch(r"[a-z][a-z0-9-]*", n) for n in PRODUCTS):
@@ -125,7 +160,9 @@ def main():
     JOB.mkdir(parents=True)
     shutil.copyfile(SOURCE / "verify.sh", JOB / "verify.sh")
     shutil.copyfile(ROOT / "scripts/products.json", JOB / "products.json")
-    if task == "packages":
+    if task == "journeys":
+        journeys(previews)
+    elif task == "packages":
         packages(pairs)
     elif task in {"intake", "benchmark"}:
         scripts(task)

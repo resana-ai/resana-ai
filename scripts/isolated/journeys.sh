@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# No secrets, shared services, source mounts or active accounts are used by these tests.
+set -euo pipefail
+umask 077
+cd /work
+[[ -s .resana-opensandbox && ! -e /var/run/docker.sock && $(id -u) == 0 ]]
+export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC
+export UV_PYTHON_DOWNLOADS=never PYTHONDONTWRITEBYTECODE=1 CI=true NEXT_TELEMETRY_DISABLED=1
+export NODE_OPTIONS=--max-old-space-size=2400 GOMAXPROCS=2 RAYON_NUM_THREADS=2
+(
+  umask 022
+  apt-get -qq install -y --no-install-recommends \
+    postgresql-17 postgresql-client-17 util-linux fontconfig fonts-dejavu-core libmagic1 \
+    libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libcairo2
+)
+work=$(mktemp -d /work/journeys.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+export HOME="$work"
+timeout -k 15s 43m python -B -u job/journeys.py
