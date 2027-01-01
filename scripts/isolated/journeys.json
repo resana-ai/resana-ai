@@ -399,7 +399,9 @@
       "apps/api/tests/integration/test_saved_alerts.py",
       "apps/search/tests/test_saved_alert_job.py",
       "apps/search/tests/test_saved_matches.py",
-      "apps/search/tests/test_filters.py"
+      "apps/search/tests/test_filters.py",
+      "apps/api/tests/integration/test_mission_recovery.py",
+      "apps/api/tests/integration/test_every_tool.py"
     ],
     "source": [
       "apps/api/src/ahanroba_api/internal/router.py",
