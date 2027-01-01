@@ -2375,5 +2375,45 @@
       "apps/web/src/components/date-time.tsx"
     ],
     "prettier": true
+  },
+  "shafaf-command-return": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/command-lifecycle.test.tsx",
+      "apps/web/src/components/command-palette.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/account-rail.tsx",
+      "apps/web/src/components/command-palette.tsx"
+    ],
+    "prettier": true
+  },
+  "kadr-app-link": {
+    "product": "kadr",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/test/board-focus.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/jobs/[id]/pipeline/page.tsx",
+      "apps/web/src/components/pipeline/board.tsx"
+    ]
+  },
+  "ahanroba-pool-focus": {
+    "product": "ahanroba",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/features/pools/pools-page.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/features/pools/pools-page.tsx",
+      "apps/web/src/features/pools/pool-form.tsx",
+      "apps/web/src/features/pools/pool-detail.tsx"
+    ],
+    "prettier": true
   }
 }
