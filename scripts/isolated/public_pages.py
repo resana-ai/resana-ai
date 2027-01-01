@@ -437,6 +437,39 @@ def illustrations(page, origin, row, product, phone):
     require(counts["pin_visits"] == counts["caption_visits"] == len(STATIONS), "station_visits")
 
 
+def niroo_titles(page, origin, row, phone):
+    metrics = row["public_titles"] = []
+    prefix = "/fa" if row["locale"] == "fa" else ""
+    for theme in ("light", "dark"):
+        page.context.add_cookies([{"name": "niroo_theme", "value": theme, "url": origin + "/"}])
+        # A short code follows the actual not-found branch without any API lookup.
+        for route in ("/report", "/j/x"):
+            page.goto(origin + prefix + route, wait_until="domcontentloaded")
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            expect(page.locator("html")).to_have_attribute("lang", row["locale"])
+            title = page.locator(".page-title:visible")
+            expect(title.locator("h1")).to_be_visible()
+            expect(title.locator(".device-art-title svg")).to_be_visible()
+            if route == "/report":
+                expect(page.locator("form select")).to_be_visible()
+            layout(page)
+            metric = title.evaluate("""el => {
+                const art = el.querySelector('.device-art-title').getBoundingClientRect();
+                const head = el.querySelector('h1').getBoundingClientRect();
+                const report = document.querySelector('form input');
+                return {art: Math.round(art.width), display: getComputedStyle(el).display,
+                        overlaps: Math.min(head.right, art.right) > Math.max(head.left, art.left)
+                                    && Math.min(head.bottom, art.bottom) > Math.max(head.top, art.top),
+                        form_top: report ? Math.round(report.getBoundingClientRect().top) : null};
+            }""")
+            metric.update(theme=theme, route=route)
+            metric["passed"] = (metric["display"] == "flex" and not metric["overlaps"]
+                                and metric["art"] == (114 if phone else 150)
+                                and (route != "/report" or 0 < metric["form_top"] < row["height"]))
+            metrics.append(metric)
+    require(all(item["passed"] for item in metrics), "public_title_size")
+
+
 def visit(context, origin, product, row, phone):
     # No external navigation, analytics, or requests to other local applications.
     context.route("**/*", lambda route: (
@@ -491,6 +524,8 @@ def visit(context, origin, product, row, phone):
             menu(page, origin, row, product in HIRE, phone)
         else:
             illustrations(page, origin, row, product, phone)
+    if product == "niroo":
+        niroo_titles(page, origin, row, phone)
     require(counts["page_errors"] == 0, "page_error")
 
 
