@@ -13,6 +13,7 @@ STAGES = (
     "decline-draft", "browser", "select", "launch",
     "playbook", "render", "filters", "date-column", "web", "detail",
     "clarification", "mixed-tracker", "quiet-hours", "dismiss", "recover",
+    "workspace-375", "workspace-1440",
     "unchanged", "cleanup", "complete",
 )
 

@@ -50,8 +50,14 @@ def main():
             and all(item.get("passed") is True
                     and item.get("zero_model_requests_confirmed") is True
                     and item.get("phase") == "complete"
+                    and set(item.get("workspace_views", {})) == {"en-1440", "fa-1440", "en-375", "fa-375"}
+                    and all(view.get("passed") is True and view.get("blocked_writes") == 0
+                            and view.get("menus") == view.get("markers") == view.get("text_destinations") == 4
+                            and view.get("records") == {"jaryan": 1, "masir": 3, "jooya": 2}[product]
+                            for view in item["workspace_views"].values())
                     and all(check + "-" + lang in item["verified"]
-                            for check in ("playbook", "filters", "detail", "clarification", *PAIRED[product])
+                            for check in ("playbook", "filters", "detail", "clarification",
+                                          *PAIRED[product], "workspace-375", "workspace-1440")
                             for lang in ("en", "fa"))
                     for product, item in products.items())
         )

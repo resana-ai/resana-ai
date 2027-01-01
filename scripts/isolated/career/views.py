@@ -13,6 +13,7 @@ from actions import AGENT, PRODUCT, RUNS, snapshot
 from flows import CONTACT, NOTE, OTHER_TITLE, ROLES, STUDIO
 from product_pages import visit_detail
 from progress import mark
+from workspace_navigation import check_workspace
 
 PLAYBOOK, READS = {
     "jaryan": ("jaryan_saved", [
@@ -286,6 +287,8 @@ async def visit(browser, core, db, owner, other, records, web, lang):
             await visit_detail(page, db, records, prefix, lang)
         assert starts == 1 and not errors and not blocked and await snapshot(db) == before
         mark("unchanged", locale=lang, passed="detail")
+        await check_workspace(page, web, db, records, lang)
+        assert starts == 1 and not errors and not blocked and await snapshot(db) == before
     finally:
         await context.close()
 
