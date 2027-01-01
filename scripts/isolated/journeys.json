@@ -1862,5 +1862,17 @@
       "apps/web/src/components/product-guide.module.css"
     ],
     "prettier": true
+  },
+  "jaryan-schema": {
+    "product": "jaryan",
+    "kind": "api",
+    "tests": [
+      "services/jaryan-api/tests/test_mcp.py",
+      "services/jaryan-api/tests/test_actions.py",
+      "services/jaryan-api/tests/test_every_tool.py"
+    ],
+    "source": [
+      "services/jaryan-api/app/mcp/tools.py"
+    ]
   }
 }
