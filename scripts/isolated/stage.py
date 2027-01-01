@@ -269,7 +269,7 @@ def main():
             shutil.copyfile(SOURCE / name, JOB / name)
         if task == "shared-nav":
             scripts("shared_nav")
-            for name in ("journeys.py", "shared_fixture.py", "shared_views.py", "tik_candidate.py"):
+            for name in ("journeys.py", "shared_fixture.py", "shared_views.py", "tik_candidate.py", "tik_notice.py"):
                 shutil.copyfile(SOURCE / name, JOB / name)
             products = ("resana-core", "tik", "vaght")
         else:

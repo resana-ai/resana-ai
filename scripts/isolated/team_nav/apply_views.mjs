@@ -8,7 +8,7 @@ import { chromium, expect } from "@playwright/test";
 const input = createInterface({ input: process.stdin });
 const lines = input[Symbol.asyncIterator]();
 const counts = {
-  controls: 0, menus: 0, posts: 0, blocked: 0, page_errors: 0, english_reason_arabic_only: 0,
+  controls: 0, menus: 0, posts: 0, blocked: 0, page_errors: 0, english_reason_arabic_only: 0, health_status: 0,
 };
 const wait = expect.configure({ timeout: 10000 });
 const report = (step, line = 0, caller = 0) =>
@@ -19,7 +19,7 @@ async function persisted(step) {
 }
 
 async function journey(browser, { base, language, width, phone, digits, poster, slug, name }) {
-  assert.equal(base, "http://localhost:25587");
+  assert.equal(base, "http://127.0.0.1:25587");
   assert(["en", "fa"].includes(language) && [375, 1440].includes(width));
   const copy = JSON.parse(readFileSync("src/i18n/messages/" + language + ".json", "utf8"));
   const mobile = width === 375;
@@ -261,10 +261,11 @@ let browser;
 try {
   const scenario = JSON.parse((await lines.next()).value);
   report("ready");
-  assert.equal(scenario.base, "http://localhost:25587");
-  await wait.poll(() => fetch(scenario.base + "/api/healthz", { redirect: "error" }).then(
-    (response) => response.ok, () => false,
-  )).toBe(true);
+  assert.equal(scenario.base, "http://127.0.0.1:25587");
+  const health = await fetch(scenario.base + "/api/healthz", { redirect: "manual", signal: AbortSignal.timeout(10000) });
+  counts.health_status = health.status;
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: "ok" });
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM, args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });

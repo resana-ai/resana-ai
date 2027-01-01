@@ -11,6 +11,7 @@ import socket
 from types import SimpleNamespace
 
 import pytest
+from httpx import AsyncClient, ConnectError, HTTPError, TimeoutException
 from sqlalchemy import select
 import uvicorn
 
@@ -30,7 +31,7 @@ assert Path("/work/.resana-opensandbox").is_file()
 assert json.loads(Path("/work/output/runtime.json").read_bytes())["task"] == "team-nav"
 assert os.environ["FORI_TEST_PG_ADMIN"].endswith("@127.0.0.1:25580/postgres")
 assert os.environ["FORI_ENV"] == "test"
-assert os.environ["FORI_APPLY_URL"] == "http://localhost:25587"
+assert os.environ["FORI_APPLY_URL"] == "http://127.0.0.1:25587"
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 STEPS = (
@@ -50,10 +51,11 @@ def checkpoint(key, step, records, counts):
 
 
 @asynccontextmanager
-async def process(*command, env, cwd):
+async def process(*command, env, cwd, startup=False):
     child = await asyncio.create_subprocess_exec(
         *command, cwd=cwd, env=env, stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT if startup else asyncio.subprocess.DEVNULL,
     )
     try:
         yield child
@@ -67,8 +69,52 @@ async def process(*command, env, cwd):
                 await child.wait()
 
 
+async def ready(site, key):
+    """Distinguish an exited standalone server from transport and route failures."""
+    status, issue = 0, "not-ready"
+    checkpoint(key, "ready", [], {"health_status": status})
+    async with AsyncClient(trust_env=False, timeout=3, follow_redirects=False) as client:
+        try:
+            async with asyncio.timeout(30):
+                while site.returncode is None:
+                    try:
+                        response = await client.get(os.environ["FORI_APPLY_URL"] + "/api/healthz")
+                        status = response.status_code
+                        if status != 200:
+                            issue = "http"
+                            break
+                        if response.json() != {"status": "ok"}:
+                            issue = "unexpected-body"
+                            break
+                        return
+                    except ConnectError:
+                        issue = "connect"
+                    except TimeoutException:
+                        issue = "request-timeout"
+                    except HTTPError:
+                        issue = "http-transport"
+                    except ValueError:
+                        issue = "invalid-json"
+                        break
+                    await asyncio.sleep(0.25)
+        except TimeoutError:
+            pass
+    if site.returncode is not None:
+        # Only classify a process that exited before any applicant traffic.
+        try:
+            startup = await asyncio.wait_for(site.stdout.read(16384), 2)
+        except TimeoutError:
+            startup = b""
+        codes = ("EADDRINUSE", "EADDRNOTAVAIL", "MODULE_NOT_FOUND", "ERR_REQUIRE_ESM", "ENOENT")
+        issue = next((code for code in codes if code.encode() in startup), "server-exit")
+    checkpoint(key, "ready", [], {
+        "health_status": status, "startup": issue, "web_exit": site.returncode,
+    })
+    pytest.fail("Apply standalone did not become healthy")
+
+
 @asynccontextmanager
-async def browser(app):
+async def browser(app, key):
     config = uvicorn.Config(app, lifespan="off", access_log=False, log_level="warning", ws="none")
     server = uvicorn.Server(config)
     env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TZ", "CHROMIUM")}
@@ -78,12 +124,13 @@ async def browser(app):
         task = asyncio.create_task(server.serve(sockets=[listener]))
         try:
             web = {
-                **env, "HOSTNAME": "localhost", "PORT": "25587",
+                **env, "HOSTNAME": "127.0.0.1", "PORT": "25587", "NODE_ENV": "production",
                 "API_INTERNAL_URL": f"http://127.0.0.1:{listener.getsockname()[1]}",
                 "APP_URL": os.environ["FORI_APPLY_URL"], "NEXT_TELEMETRY_DISABLED": "1",
             }
             standalone = APPLY / ".next/standalone/apps/apply"
-            async with process("node", "server.js", env=web, cwd=standalone) as site:
+            async with process("node", "server.js", env=web, cwd=standalone, startup=True) as site:
+                await ready(site, key)
                 async with process("node", "e2e/team-apply.mjs", env=env, cwd=APPLY) as driver:
                     yield driver
                     assert site.returncode is None
@@ -192,7 +239,7 @@ async def test_public_application(language, width, app, shop, core, monkeypatch)
     }
     state, records = {}, []
     current = "fixture"
-    async with browser(app) as driver, asyncio.timeout(110):
+    async with asyncio.timeout(110), browser(app, key) as driver:
         driver.stdin.write(json.dumps(data).encode() + b"\n")
         for step in STEPS:
             line = await driver.stdout.readline()
@@ -200,7 +247,7 @@ async def test_public_application(language, width, app, shop, core, monkeypatch)
             event = json.loads(line)
             counts = {k: event[k] for k in (
                 "controls", "menus", "posts", "blocked", "page_errors",
-                "english_reason_arabic_only", "line", "caller",
+                "english_reason_arabic_only", "line", "caller", "health_status",
             )}
             assert all(type(value) is int and 0 <= value < 10000 for value in counts.values())
             if event["step"] == "failed":
@@ -220,6 +267,7 @@ async def test_public_application(language, width, app, shop, core, monkeypatch)
         driver.stdin.close()
         assert await driver.wait() == 0
     assert sent == 1 and not pending and not core.notices
+    assert counts["health_status"] == 200
     assert tuple(records) == RECORDS and counts["controls"] >= 20
     assert counts["posts"] == 5 and counts["menus"] == 2
     assert counts["blocked"] == counts["page_errors"] == counts["line"] == 0

@@ -30,6 +30,13 @@ DETAIL = {
 }
 SUITE = "tests/integration/test_shared_navigation.py"
 CANDIDATE_SUITE = "tests/integration/test_tik_candidate_nav.py"
+NOTICE_SUITE = "tests/integration/test_tik_notice_nav.py"
+NOTICE_STEPS = (
+    "invitation", "signin", "consent", "work-form", "work-code", "manual-review",
+    "delivery", "open", "send", "reload", "reopen", "back", "candidate-copy", "saved-copy",
+)
+# Switch to True to require the same submitted year typed in Persian digits in both FA cases.
+PERSIAN_YEAR = False
 CANDIDATE_STEPS = (
     "invitation", "entry", "language", "disclosures", "signin", "controls", "empty-submit",
     "first-review", "return", "correction", "confirm", "reload", "details", "withdraw", "receipt",
@@ -44,7 +51,7 @@ def save(report):
 
 def checkpoint(product, phase, **fields):
     report = json.loads(RESULT.read_bytes())
-    row = report["candidate"] if product == "candidate" else report["products"][product]
+    row = report[product] if product in ("candidate", "notice") else report["products"][product]
     row.update(phase=phase, **fields)
     save(report)
 
@@ -80,12 +87,14 @@ def build(product, manager):
 
 
 def exercise(product, urls):
-    portal = product == "candidate"
+    portal = product in ("candidate", "notice")
+    suite = {"notice": NOTICE_SUITE, "candidate": CANDIDATE_SUITE}.get(product, SUITE)
     env = {
         **{k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TZ")},
         "PYTHONPATH": os.pathsep.join((str(guides.JOB), str(CORE / "tests/integration"))),
         "PYTHONDONTWRITEBYTECODE": "1", "SHARED_NAV_PRODUCT": "tik" if portal else product,
         "SHARED_NAV_PORTAL": "1" if portal else "0",
+        "SHARED_NAV_NOTICE": "1" if product == "notice" else "0",
         "CORE_ENV": "test", "CORE_AI_CATALOG_REFRESH_HOURS": "0",
         "NO_PROXY": "127.0.0.1,localhost,::1",
         "HTTP_PROXY": "http://127.0.0.1:1", "HTTPS_PROXY": "http://127.0.0.1:1",
@@ -94,7 +103,7 @@ def exercise(product, urls):
     checkpoint(product, "collection")
     command = [
         ".venv/bin/python", "-m", "pytest", "-q", "--tb=short", "--show-capture=no",
-        "--assert=plain", "-p", "no:cacheprovider", CANDIDATE_SUITE if portal else SUITE,
+        "--assert=plain", "-p", "no:cacheprovider", suite,
     ]
     with subprocess.Popen(command, cwd=CORE, env=env, start_new_session=True,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
@@ -106,9 +115,25 @@ def exercise(product, urls):
             raise
 
     report = json.loads(RESULT.read_bytes())
-    row = report["candidate"] if portal else report["products"][product]
+    row = report[product] if portal else report["products"][product]
     zero = bool(re.search(r"^live model requests: 0\s*$", raw, re.MULTILINE))
     cases = row["cases"]
+    if product == "notice":
+        ok = (
+            process.returncode == 0 and "1 passed" in raw and zero
+            and row["phase"] == "replies-verified"
+            and set(cases) == {f"{lang}-{width}" for lang, width in MATRIX}
+            and all(item.get("passed") is True and item["canonical"] and item["handoff"]
+                    and item["persian_year"] == (PERSIAN_YEAR and key.startswith("fa-"))
+                    and item["page_errors"] == item["blocked"] == 0
+                    and item["reply_posts"] == 1 and item["verified"] == list(NOTICE_STEPS)
+                    for key, item in cases.items())
+        )
+        extra = {} if ok else {"locations": re.findall(
+            r"\b(?:shared_views|shared_fixture|tik_candidate|test_tik_notice_nav|conftest|harness)\.py:[0-9]+\b", raw,
+        )[-4:]}
+        checkpoint(product, row["phase"], zero_model_requests_confirmed=zero, **extra)
+        return ok
     if portal:
         ok = (
             process.returncode == 0 and "1 passed" in raw and zero
@@ -153,6 +178,7 @@ def main():
         slug: {"passed": False, "phase": "queued", "cases": {}} for slug in PRODUCTS
     }}
     report["candidate"] = {"passed": False, "phase": "queued", "cases": {}}
+    report["notice"] = {"passed": False, "phase": "queued", "cases": {}}
     save(report)
     ROOT.mkdir()
     guides.ROOT.mkdir()
@@ -206,8 +232,27 @@ def main():
             "timeout" if isinstance(error, (TimeoutError, subprocess.TimeoutExpired))
             else "setup-or-process"
         ))
+    # Reuse the compiled Tik apps. Give notices their own services, accounts and browser run.
+    try:
+        with (CORE / NOTICE_SUITE).open("xb") as test:
+            test.write((guides.JOB / "tik_notice.py").read_bytes())
+        try:
+            checkpoint("notice", "database")
+            with journeys.database("resana-core") as urls:
+                ok = exercise("notice", urls)
+            if ok:
+                checkpoint("notice", "complete", passed=True)
+        finally:
+            (CORE / NOTICE_SUITE).unlink()
+    except Exception as error:
+        row = json.loads(RESULT.read_bytes())["notice"]
+        checkpoint("notice", row["phase"], error=(
+            "timeout" if isinstance(error, (TimeoutError, subprocess.TimeoutExpired))
+            else "setup-or-process"
+        ))
     report = json.loads(RESULT.read_bytes())
-    passed = report["candidate"]["passed"] and all(row["passed"] for row in report["products"].values())
+    passed = (report["candidate"]["passed"] and report["notice"]["passed"]
+              and all(row["passed"] for row in report["products"].values()))
     report.update(passed=passed, phase="complete" if passed else "incomplete",
                   seconds=round(monotonic() - start, 2), finished=datetime.now(UTC).isoformat())
     save(report)

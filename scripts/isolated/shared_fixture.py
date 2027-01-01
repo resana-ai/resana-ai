@@ -23,6 +23,8 @@ PRODUCT = os.environ["SHARED_NAV_PRODUCT"]
 assert PRODUCT in PRODUCTS
 PORTAL = os.environ.get("SHARED_NAV_PORTAL") == "1"
 assert not PORTAL or PRODUCT == "tik"
+NOTICE = os.environ.get("SHARED_NAV_NOTICE") == "1"
+assert not NOTICE or PORTAL
 REPO = ROOT / PRODUCT
 CLIENT = PRODUCT + "-web"
 SERVICE = "tik" if PRODUCT == "tik" else "vaght-api"
@@ -51,7 +53,7 @@ def manifests(tmp_path_factory):
 
 
 def mark(phase):
-    checkpoint("candidate" if PORTAL else PRODUCT, phase)
+    checkpoint("notice" if NOTICE else "candidate" if PORTAL else PRODUCT, phase)
 
 
 def safe_env():
@@ -161,9 +163,16 @@ async def application(core):
         if PORTAL:
             mark("portal")
             public = settings["PORTAL_URL"]
-            web_env.update(APP_URL=public, WEB_URL=WEB, PORT="25486")
+            portal_env = dict(web_env, APP_URL=public, WEB_URL=WEB, PORT="25486")
             async with server(REPO / "apps/portal/.next/standalone/apps/portal",
-                              web_env, public + "/api/healthz", "node", "server.js"):
+                              portal_env, public + "/api/healthz", "node", "server.js"):
+                if NOTICE:
+                    mark("candidate-web")
+                    web_env["SESSION_SECRET"] = secrets.token_hex(32)
+                    async with server(REPO / "apps/web/.next/standalone/apps/web",
+                                      web_env, WEB + "/api/healthz", "node", "server.js"):
+                        yield
+                    return
                 yield
             return
         mark("web")

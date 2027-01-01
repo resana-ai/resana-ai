@@ -141,7 +141,7 @@ def signed_out(manager):
         with services("fori") as urls:
             admin = urls["CORE_TEST_POSTGRES"].replace("postgresql+asyncpg:", "postgresql:")
             assert admin.endswith("@127.0.0.1:25580/career_core")
-            origin = "http://localhost:25587"
+            origin = "http://127.0.0.1:25587"
             env = {
                 **{key: os.environ[key] for key in ("PATH", "HOME", "LANG", "TZ")},
                 "PYTHONPATH": str(HERE), "PYTHONDONTWRITEBYTECODE": "1",
@@ -164,6 +164,7 @@ def signed_out(manager):
         and set(views) == receipt.MATRIX
         and all(
             item.get("step") == "complete" and item.get("records") == ["draft", "submitted", "corrected"]
+            and item.get("health_status") == 200
             and item.get("posts") == 5 and item.get("menus") == 2
             and item.get("blocked") == item.get("page_errors") == 0
             for item in views.values()
