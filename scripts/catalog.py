@@ -215,10 +215,12 @@ def render(data):
         tag, commit = item["tag"], item["revision"]
         files = f"{ORG}/{repo}/releases/download/{tag}"
         name = p["name"]
+        size = len(item["images"])
+        image_count = "1 image" if size == 1 else f"{size} images"
         icon = f'<img src="assets/marks/{p["chart"]}.png" width="24" alt="" align="absmiddle">'
         rows.append(
             f"| {icon} [{name}](#{p['chart']}) | [{tag}]({item['release']}) | "
-            f"[{len(item['images'])} images]({files}/images.json) | "
+            f"[{image_count}]({files}/images.json) | "
             f"[Helm archive]({files}/{p['chart']}-{tag[1:]}.tgz) | "
             f"[`{commit[:9]}`]({ORG}/{repo}/commit/{commit}) |"
         )
