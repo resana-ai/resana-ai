@@ -24,8 +24,10 @@ from exercise import (
     ADDRESSES, API, ASGI, BACKEND, REPO, SOURCE, WEB, account, basic_env, manifests, process, ready,
 )
 from flows import STUDIO, job_feed
-from model_turn import ENDPOINT, LOCAL, MODEL, RESULT, Evidence, action
+from model_turn import DIAGNOSTIC, ENDPOINT, LOCAL, MODEL, RESULT, Evidence, action, observed_chat, wanted
 from paired import only
+
+CPU_SECONDS = 420
 
 
 def require_job():
@@ -57,15 +59,15 @@ def settings(settings: Settings) -> Settings:
     assert not settings.embedding_provider and not settings.otel_endpoint
     assert not settings.agents_embedded
     provider = LlmProvider(
-        name=LOCAL, base_url=ENDPOINT, external=False, max_concurrency=1, timeout_seconds=180,
+        name=LOCAL, base_url=ENDPOINT, external=False, max_concurrency=1, timeout_seconds=CPU_SECONDS,
         models=[LlmModel(id=MODEL, structured="json_schema")],
     )
     return settings.model_copy(update={
         "llm_providers": [provider], "ai_model_allow": [MODEL], "ai_catalog_refresh_hours": 0,
         "ai_cache_ttl_seconds": 0, "ai_trace_content": False, "ai_max_candidates": 1,
-        "ai_json_retries": 0, "ai_timeout_seconds": 180,
-        "agents_max_output_tokens": 512, "agents_model_seconds": 180,
-        "agents_first_attempt_seconds": 180, "agents_lease_seconds": 300,
+        "ai_json_retries": 0, "ai_timeout_seconds": CPU_SECONDS,
+        "agents_max_output_tokens": 512, "agents_model_seconds": CPU_SECONDS,
+        "agents_first_attempt_seconds": CPU_SECONDS, "agents_lease_seconds": 2 * CPU_SECONDS + 60,
     })
 
 
@@ -133,7 +135,24 @@ async def jaryan(proof, db, owner, other, url):
         ("fa", "unsave", f"در جریان، فقط آگهی با شناسه {first} را از فهرست ذخیره‌هایم حذف کن. "
          "کوتاه بگو آیا حذف شد."),
     ):
+        if not wanted(name, lang):
+            continue
         proof.start(name, lang)
+        if DIAGNOSTIC == "unsave-fa":
+            proof.mark("signed-in-prerequisite")
+            token = await authorize(
+                proof.core, owner.browser, "jaryan-web", "openid profile email jaryan.saved:write",
+            )
+            async with httpx.AsyncClient(base_url=API, trust_env=False, timeout=20) as person:
+                saved = await person.post(
+                    "/v1/me/saved", headers={"Authorization": "Bearer " + token}, json={"job_id": str(first)},
+                )
+                assert saved.status_code == 201 and saved.json()["job_id"] == str(first)
+            prepared = await snapshot(db)
+            changed(baseline, prepared, "saved_jobs")
+            record, = prepared["saved_jobs"]
+            assert record["user_id"] == uid and record["job_id"] == first
+            proof.row["signed_in_save"] = True
         async with action(proof, db, owner, instruction, name + "_job", {"job_id": str(first)}) as check:
             before, after, result = check
             changed(before, after, "saved_jobs")
@@ -147,6 +166,8 @@ async def jaryan(proof, db, owner, other, url):
         ("en", "reject", "The number of workdays is incorrect."),
         ("fa", "approve", "تعداد روزهای کاری آگهی درست نیست."),
     ):
+        if not wanted(choice, lang):
+            continue
         proof.start(choice, lang)
         message = (
             f"Report the Jaryan job with ID {second} anonymously for incorrect information. "
@@ -171,10 +192,44 @@ async def jaryan(proof, db, owner, other, url):
                 assert review["origin"] == "report" and review["assigned_to"] is None
 
 
+def correction_checks(lang, original, target, body):
+    """Isolate deviations without copying either the sentence or individual words."""
+    proposal = body.get("proposal")
+    text = proposal if isinstance(proposal, str) else ""
+    flags = {
+        "notes_empty": body.get("notes") == [],
+        "missing_empty": body.get("missing") == [],
+        "exact": bool(re.fullmatch(target, text)),
+        "changed": bool(text and text != original),
+        "period": text.endswith("."),
+        "same_words_ignoring_case_punctuation": False,
+    }
+    words = re.findall(r"\w+", text.casefold())
+    if lang == "en":
+        flags.update(
+            pronoun_case=text.startswith("I "),
+            proper_noun_case=bool(re.search(r"\bPython\b", text)),
+            tense=bool(re.search(r"\bpracti[cs]ed\b", text, re.I)),
+            agreement=bool(re.search(r"\bit was helpful\b", text, re.I)),
+            same_words_ignoring_case_punctuation=words in (
+                "i practised python this week and it was helpful".split(),
+                "i practiced python this week and it was helpful".split(),
+            ),
+        )
+    else:
+        flags.update(
+            corrected_spelling="تمرین" in words and "تمیرن" not in words,
+            proper_noun="پایتون" in words,
+            same_words_ignoring_case_punctuation=words == "این هفته پایتون تمرین کردم و مفید بود".split(),
+        )
+    return flags
+
+
 async def masir(proof, db, owner):
-    token = await authorize(
-        proof.core, owner.browser, "masir-web", "openid profile email core.ai:use masir.goals:read",
-    )
+    scopes = "openid profile email core.ai:use masir.goals:read"
+    if DIAGNOSTIC == "quiet-hours-fa":
+        scopes += " masir.settings:write"
+    token = await authorize(proof.core, owner.browser, "masir-web", scopes)
     headers = {"Authorization": "Bearer " + token}
     for lang, field, original, target in (
         ("en", "Note", "i practised python this week and it were helpful.",
@@ -182,16 +237,21 @@ async def masir(proof, db, owner):
         ("fa", "یادداشت", "این هفته پایتون تمیرن کردم و مفید بود.",
          r"این هفته،? پایتون تمرین کردم و مفید بود\."),
     ):
+        if not wanted("correct", lang):
+            continue
         proof.start("correct", lang)
         before = await snapshot(db)
         proof.mark("refine")
-        proposal = await owner.browser.post(
-            "/platform/v1/ai/refine", headers={**headers, "X-Resana-Org": owner.org_id},
-            json={"product": "masir", "surface": "week.reflection", "locale": lang,
-                  "field": field, "text": original, "action": "fix", "facts": {"done": []}},
-            timeout=70,
-        )
+        async with observed_chat(proof):
+            proposal = await owner.browser.post(
+                "/platform/v1/ai/refine", headers={**headers, "X-Resana-Org": owner.org_id},
+                json={"product": "masir", "surface": "week.reflection", "locale": lang,
+                      "field": field, "text": original, "action": "fix", "facts": {"done": []}},
+                timeout=70,
+            )
         proof.row["http"] = proposal.status_code
+        if proposal.status_code == 200:
+            proof.row["correction"] = correction_checks(lang, original, target, proposal.json())
         assert await snapshot(db) == before
         await proof.meter("refine", product="masir", org=owner.org_id)
         proof.mark("correction")
@@ -201,6 +261,8 @@ async def masir(proof, db, owner):
         assert body["notes"] == body["missing"] == [] and re.fullmatch(target, body["proposal"])
         proof.passed()
 
+    if DIAGNOSTIC == "correct-fa":
+        return
     async with httpx.AsyncClient(base_url=API, headers=headers, trust_env=False, timeout=20) as person:
         async def read():
             response = await person.get("/api/v1/me/settings/notifications")
@@ -217,7 +279,18 @@ async def masir(proof, db, owner):
             ("fa", "فقط ساعت سکوت یادآورهای مسیر را به ۲۲:۳۰ تا ۰۷:۳۰ تغییر بده. "
              "ساعت‌های ثبت‌شده را به صورت ۲۴ ساعته تأیید کن.", "22:30", "07:30"),
         ):
+            if not wanted("quiet-hours", lang):
+                continue
             proof.start("quiet-hours", lang)
+            if DIAGNOSTIC == "quiet-hours-fa":
+                proof.mark("signed-in-prerequisite")
+                saved = await person.put("/api/v1/me/settings/notifications", json={
+                    "quiet_hours_start": "22:00", "quiet_hours_end": "08:00",
+                })
+                assert saved.status_code == 200
+                current = await read()
+                assert current == {**initial, "quiet_hours_start": "22:00:00", "quiet_hours_end": "08:00:00"}
+                proof.row["signed_in_quiet_hours"] = True
             values = {"quiet_hours_start": start, "quiet_hours_end": end}
             async with action(proof, db, owner, message, "update_reminder_settings", values) as check:
                 before, after, result = check
@@ -227,8 +300,29 @@ async def masir(proof, db, owner):
                 assert row["user_id"] == owner.user_id and not after["user_notifications"]
                 only(row, updated, **{k: time.fromisoformat(v) for k, v in values.items()})
                 current = {**current, **{k: v + ":00" for k, v in values.items()}}
+                fresh = await authorize(proof.core, owner.browser, "masir-web", scopes)
+                person.headers["Authorization"] = "Bearer " + fresh
                 assert result["result"] == current == await read()
-        assert current == initial
+        if DIAGNOSTIC == "quiet-hours-en":
+            assert current == {**initial, "quiet_hours_start": "22:00:00", "quiet_hours_end": "08:00:00"}
+        else:
+            assert current == initial
+
+
+@asynccontextmanager
+async def prepare_for_rewrite(proof, db, person, key):
+    """A human prepares the prerequisite card in a separate writing diagnostic."""
+    assert DIAGNOSTIC in {"letter-en", "letter-fa"}
+    before = await snapshot(db)
+    proof.mark("signed-in-prerequisite")
+    response = await person.post(f"opportunities/{key}/prepare")
+    assert response.status_code == 200
+    after = await snapshot(db)
+    card, = after["approval_cards"]
+    assert response.json()["approval_card_id"] == str(card["id"])
+    assert response.json()["package_id"] == str(card["package_id"])
+    proof.row["signed_in_prepare"] = True
+    yield before, after, None
 
 
 async def jooya(proof, db, owner):
@@ -268,7 +362,10 @@ async def jooya(proof, db, owner):
                 " ".join(part.replace(" ", "").casefold() for part in (title, company)))
 
         for lang, key, title, _ in feed:
-            proof.start("draft", lang)
+            if not (wanted("draft", lang) or wanted("letter", lang)):
+                continue
+            writing_only = not wanted("draft", lang)
+            proof.start("letter" if writing_only else "draft", lang)
             message = (
                 f"Prepare my application for the Jooya opportunity with ID {key} as a draft. "
                 "Leave it for my review. Do not send anything. Confirm draft and sending status briefly."
@@ -276,7 +373,11 @@ async def jooya(proof, db, owner):
                 f"در جویا فقط پیش‌نویس درخواست برای فرصت با شناسه {key} را برای بررسی خودم آماده کن. "
                 "ارسال نکن. کوتاه بگو پیش‌نویس آماده است یا نه و آیا چیزی فرستاده شده."
             )
-            async with action(proof, db, owner, message, "prepare_application", {"opportunity_id": str(key)}) as check:
+            prepare = (
+                prepare_for_rewrite(proof, db, person, key) if writing_only else
+                action(proof, db, owner, message, "prepare_application", {"opportunity_id": str(key)})
+            )
+            async with prepare as check:
                 before, after, _ = check
                 changed(before, after, "opportunities", "application_packages", "application_submissions",
                         "approval_cards", "action_ledger")
@@ -295,12 +396,18 @@ async def jooya(proof, db, owner):
                 assert package["cover_letter"] and card["decision"] == "pending" and sub["status"] == "draft"
                 entry, = [e for e in after["action_ledger"] if e not in before["action_ledger"]]
                 assert entry["action_type"] == "package_prepared" and entry["target_id"] == str(key)
-                assert json.loads(entry["details"])["requested_by"] == "agent"
+                assert json.loads(entry["details"])["requested_by"] == ("user" if writing_only else "agent")
 
-            proof.start("letter", lang)
+            if not wanted("letter", lang):
+                continue
+            if not writing_only:
+                proof.start("letter", lang)
+                fresh = await authorize(proof.core, owner.browser, "jooya-web", scopes)
+                person.headers["Authorization"] = "Bearer " + fresh
             path = f"approvals/{card['id']}/"
             proof.mark("rewrite")
-            proposal = await person.post(path + "draft", json={"language": lang}, timeout=110)
+            async with observed_chat(proof):
+                proposal = await person.post(path + "draft", json={"language": lang}, timeout=110)
             proof.row["http"] = proposal.status_code
             assert await snapshot(db) == after
             # Jooya's service call omits the org header. It still creates a real
@@ -309,6 +416,16 @@ async def jooya(proof, db, owner):
             proof.mark("proposal-quality")
             assert proposal.status_code == 200
             letter = proposal.json()["letter"].strip()
+            proof.row["quality"] = {
+                "length": 80 <= len(letter) <= 2000,
+                "new_text": letter != package["cover_letter"].strip(),
+                "no_links_digits_or_markup": not re.search(r"\d|@|https?://|[<>{}\[\]]|<think", letter, re.I),
+                "locale": not re.search("[آ-ی]", letter) if lang == "en" else bool(re.search("[آ-ی]", letter)),
+                "role": bool(re.search(r"\bedit\w*" if lang == "en" else "ویراست|ویرایش", letter, re.I)),
+                "work": bool(re.search(r"\b(?:article|headline|monthly)" if lang == "en"
+                                      else "مقال|تیتر|عنوان|ماهانه|ماهنامه", letter, re.I)),
+            }
+            proof.mark("proposal-quality")
             assert 80 <= len(letter) <= 2000 and letter != package["cover_letter"].strip()
             assert not re.search(r"\d|@|https?://|[<>{}\[\]]|<think", letter, re.I)
             if lang == "en":
@@ -328,8 +445,13 @@ async def jooya(proof, db, owner):
                 assert declined.status_code == 200 and declined.json()["status"] == "cancelled"
             proof.passed()
         final = await snapshot(db)
-        assert sorted(s["status"] for s in final["application_submissions"]) == ["cancelled", "draft"]
-        assert sorted(c["decision"] for c in final["approval_cards"]) == ["pending", "rejected"]
+        expected_statuses, expected_decisions = ["cancelled", "draft"], ["pending", "rejected"]
+        if DIAGNOSTIC:
+            expected_statuses, expected_decisions = (
+                (["cancelled"], ["rejected"]) if DIAGNOSTIC == "letter-en" else (["draft"], ["pending"])
+            )
+        assert sorted(s["status"] for s in final["application_submissions"]) == expected_statuses
+        assert sorted(c["decision"] for c in final["approval_cards"]) == expected_decisions
 
 
 async def test_career_with_local_model(core):

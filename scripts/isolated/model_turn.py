@@ -3,11 +3,13 @@
 import asyncio
 from contextlib import asynccontextmanager
 import json
+import os
 from pathlib import Path
 import re
 from time import monotonic
 
 import httpx
+from harness import authorize
 from sqlalchemy import select, text
 
 from actions import AGENT, PRODUCT, RUNS, snapshot
@@ -21,7 +23,18 @@ from resana_core.services import billing
 MODEL = "Qwen3-4B"
 LOCAL = "local-cpu"
 ENDPOINT = "http://127.0.0.1:18191/v1"
-RESULT = Path("/work/registry") / (PRODUCT + "-trial.json")
+DIAGNOSTIC = os.environ.get("CAREER_DIAGNOSTIC", "")
+if DIAGNOSTIC and DIAGNOSTIC not in {
+    "jaryan": {"unsave-fa", "reject-en", "approve-fa"},
+    "masir": {"correct-fa", "quiet-hours-en", "quiet-hours-fa"},
+    "jooya": {"letter-en", "draft-fa", "letter-fa"},
+}[PRODUCT]:
+    raise ValueError("Unknown career diagnostic")
+RESULT = Path("/work/registry") / (PRODUCT + ("-" + DIAGNOSTIC if DIAGNOSTIC else "") + "-trial.json")
+
+
+def wanted(case, lang):
+    return not DIAGNOSTIC or DIAGNOSTIC == f"{case}-{lang}"
 
 
 def label(value, permitted):
@@ -75,6 +88,10 @@ def response_counts(response):
         message = str(detail.get("message", "")).lower()
         if "context" in kind or re.search(r"context (?:size|length|window)|n_ctx", message):
             category = "context"
+        elif "pattern" in message or "regex" in message:
+            category = "pattern"
+        elif "reference" in message or "$ref" in message or "$defs" in message:
+            category = "schema_reference"
         elif "template" in message or "jinja" in message:
             category = "template"
         elif "tool" in message or "function call" in message:
@@ -95,6 +112,39 @@ def response_counts(response):
     return result
 
 
+async def template_failures(client, body):
+    """Compile the unchanged public schemas separately, without generating answers."""
+    base = {key: val for key, val in body.items() if key not in ("tools", "tool_choice")}
+    control = await client.post("/apply-template", json=base)
+    if not control.is_success:
+        return {"without_tools": control.status_code}
+    failed = []
+    tools = body["tools"]
+    for position, tool in enumerate(tools):
+        reply = await client.post("/apply-template", json={**base, "tools": [tool]})
+        if reply.is_success:
+            continue
+        fn = tool["function"]
+        schema = fn["parameters"]
+        raw = json.dumps(schema)
+        failed.append({
+            "slot": position + 1,
+            "http": reply.status_code,
+            "category": response_counts(reply)["result"],
+            "public_schema": label(fn["name"], {
+                "jaryan__track_application", "jaryan__update_application", "jaryan__update_board",
+                "jaryan__search_other_sites", "jaryan__create_alert", "jaryan__update_alert",
+                "jaryan__keep_search", "jaryan__preview_alert", "jaryan__report_job",
+                "jaryan__save_job", "jaryan__unsave_job", "masir__update_reminder_settings",
+                "jooya__prepare_application",
+            }),
+            "references": '"$ref"' in raw,
+            "patterns": '"pattern"' in raw,
+            "url_prefix_pattern": '"^https?://"' in raw,
+        })
+    return {"without_tools": control.status_code, "tested": len(tools), "failures": failed}
+
+
 async def missing_counts(body, need_tokens):
     """Optional non-generating diagnostics, only after the worker has stopped."""
     result = {}
@@ -112,6 +162,10 @@ async def missing_counts(body, need_tokens):
                 # Distinguish a separate count from the server's original prompt usage.
                 rendered = await client.post("/apply-template", json=body)
                 if not rendered.is_success:
+                    result["template_http"] = rendered.status_code
+                    result["template_failure"] = response_counts(rendered)["result"]
+                    if rendered.status_code == 400 and 0 < len(body.get("tools", [])) <= 32:
+                        result["schema_checks"] = await template_failures(client, body)
                     return {**result, "recount": "template_unavailable"}
                 prompt = rendered.json()["prompt"]
                 if not isinstance(prompt, str):
@@ -129,7 +183,7 @@ async def missing_counts(body, need_tokens):
 
 
 @asynccontextmanager
-async def observed_chat(proof, rid):
+async def observed_chat(proof, rid=None):
     """Passive hooks. Inspect HTTPX's buffered request/response only after _turn returns."""
     client = proof.core.rt.ai.router._http
     requests = []
@@ -156,15 +210,16 @@ async def observed_chat(proof, rid):
         proof.row.setdefault("turns", []).append(summary)
         try:
             async with proof.core.rt.sessionmaker() as session:
-                run = await session.get(AgentRun, rid)
-                summary["state"] = label(run.status, {
-                    "running", "failed", "succeeded", "budget_exhausted", "cancelled",
-                    "awaiting_approval", "queued",
-                })
-                if run.status == "failed":
-                    summary["stop"] = label(await service.stop_reason(session, run), {
-                        "unavailable", "rate_limited", "provider_rejected", "interrupted",
+                if rid is not None:
+                    run = await session.get(AgentRun, rid)
+                    summary["state"] = label(run.status, {
+                        "running", "failed", "succeeded", "budget_exhausted", "cancelled",
+                        "awaiting_approval", "queued",
                     })
+                    if run.status == "failed":
+                        summary["stop"] = label(await service.stop_reason(session, run), {
+                            "unavailable", "rate_limited", "provider_rejected", "interrupted",
+                        })
                 calls = await session.scalars(
                     select(AiCall).filter_by(run_id=rid).order_by(AiCall.created_at)
                 )
@@ -248,11 +303,13 @@ class Evidence:
     def __init__(self, core):
         self.core = core
         self.seen = set()
-        self.data = dict(passed=False, cases=[], verified_requests=0, input_tokens=0, output_tokens=0)
+        self.data = dict(passed=False, cases=[], verified_requests=0, input_tokens=0,
+                         output_tokens=0, diagnostic_only=bool(DIAGNOSTIC))
         self.started = monotonic()
         self.row = None
 
     def start(self, case, locale):
+        assert wanted(case, locale)
         assert locale in {"en", "fa"} and case in {
             "save", "unsave", "reject", "approve", "quiet-hours", "correct", "draft", "letter",
         }
@@ -317,11 +374,17 @@ class Evidence:
             "masir": [(name, language) for name in ("correct", "quiet-hours") for language in ("en", "fa")],
             "jooya": [(name, language) for language in ("en", "fa") for name in ("draft", "letter")],
         }[PRODUCT]
+        if DIAGNOSTIC:
+            expected = [pair for pair in expected if wanted(*pair)]
+            assert len(expected) == 1
+        assert len(self.data["cases"]) == len(expected)
         assert [(r["case"], r["locale"]) for r in self.data["cases"] if r["passed"]] == expected
         async with self.core.rt.sessionmaker() as session:
             assert set((await session.scalars(select(AiCall.id))).all()) == self.seen
             statuses = (await session.scalars(select(AgentRun.status))).all()
             count = 4 if PRODUCT == "jaryan" else 2
+            if DIAGNOSTIC:
+                count = int(expected[0][0] not in {"letter", "correct"})
             assert statuses == ["succeeded"] * count
             assert len((await session.scalars(select(AgentToolCall.id))).all()) == count
             for table in ("market_applications", "grants"):
@@ -370,6 +433,12 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
     assert (tool == "jaryan.report_job") == (choose is not None)
     before = await snapshot(db)
     proof.mark("request")
+    # Long CPU prefill can outlast the previous run's access token. Use the
+    # same signed-in browser and ordinary consented client for each new run.
+    owner.token = await authorize(
+        core, owner.browser, core.rt.settings.copilot_client_id,
+        redirect=core.base_url + "/copilot/callback",
+    )
     created = await owner.browser.post(RUNS, headers=owner.auth(), json={
         "agent": AGENT, "message": instruction, "locale": lang,
         "budget": {"max_steps": 2, "max_tool_calls": 1},
@@ -407,6 +476,10 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
     calls = state.unsettled()
     proof.row.update(proposals=len(calls), matched_tool=len(calls) == 1 and calls[0].name == tool,
                      matched_values=len(calls) == 1 and exact(calls[0].arguments, expected))
+    if len(calls) == 1:
+        arguments = calls[0].arguments
+        proof.row.update(arguments_parsed=not calls[0].error,
+                         expected_keys=isinstance(arguments, dict) and set(arguments) == set(expected))
     proof.mark("proposal")
     assert not proposal.payload.get("omitted_reads")
     call, = calls

@@ -26,6 +26,13 @@ PRODUCTS = ("jaryan", "masir", "jooya")
 # Two model turns per settled tool, except for Core's own rejection receipt.
 # The second and third products each make two additional writing requests.
 EXPECTED = {"jaryan": 7, "masir": 6, "jooya": 6}
+# After a failed full journey, check only later, unvisited cases. Each one gets a
+# new pytest process, account, two databases and private services. No retries.
+FOLLOWUPS = {
+    "jaryan": {"reject-en": 1, "approve-fa": 2, "unsave-fa": 2},
+    "masir": {"correct-fa": 1, "quiet-hours-en": 2, "quiet-hours-fa": 2},
+    "jooya": {"letter-en": 1, "letter-fa": 1, "draft-fa": 2},
+}
 TARGET = "tests/integration/test_model_career.py"
 MAILPIT = "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz"
 SHA256 = "f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20"
@@ -48,8 +55,10 @@ def install():
     Path("/work/mailpit").chmod(0o700)
 
 
-def run_product(product, urls, row, timeout):
-    xml = ROOT / f"{product}.xml"
+def run_product(product, urls, row, timeout, diagnostic=""):
+    expected = FOLLOWUPS[product][diagnostic] if diagnostic else EXPECTED[product]
+    suffix = "-" + diagnostic if diagnostic else ""
+    xml = ROOT / f"{product}{suffix}.xml"
     env = {
         **{k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TZ")},
         **urls,
@@ -61,6 +70,7 @@ def run_product(product, urls, row, timeout):
         "CORE_ENV": "test",
         "CORE_AI_CATALOG_REFRESH_HOURS": "0",
         "CAREER_PRODUCT": product,
+        "CAREER_DIAGNOSTIC": diagnostic,
     }
     with sp.Popen(
         [".venv/bin/python", "-m", "pytest", "-q", "--tb=short", "--show-capture=no",
@@ -85,11 +95,12 @@ def run_product(product, urls, row, timeout):
         )[-8:]
         return False
     cases = ElementTree.parse(xml).findall(".//testcase")
-    trial = json.loads((ROOT / f"{product}-trial.json").read_bytes())
+    trial = json.loads((ROOT / f"{product}{suffix}-trial.json").read_bytes())
     return (
         len(cases) == 1 and not list(cases[0])
-        and row["counted_requests"] == [EXPECTED[product]]
-        and trial["verified_requests"] == EXPECTED[product]
+        and row["counted_requests"] == [expected]
+        and trial["verified_requests"] == expected
+        and trial["diagnostic_only"] is bool(diagnostic)
         and trial["phase"] == "complete" and trial["passed"] is True
         and trial["input_tokens"] > 0 and trial["output_tokens"] > 0
     )
@@ -129,6 +140,10 @@ def main():
             result = ROOT / f"{product}-trial.json"
             if result.is_file():
                 row["trial"] = json.loads(result.read_bytes())
+            for name, item in row.get("diagnostics", {}).items():
+                result = ROOT / f"{product}-{name}-trial.json"
+                if result.is_file():
+                    item["trial"] = json.loads(result.read_bytes())
         temp = OUTPUT.with_suffix(".tmp")
         temp.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         temp.replace(OUTPUT)
@@ -162,13 +177,42 @@ def main():
                         remaining = 2630 - (monotonic() - started)
                         if remaining < 60:
                             raise TimeoutError
-                        ok = run_product(product, urls, row, min(remaining, 1350))
+                        ok = run_product(product, urls, row, min(remaining, 2250 if len(selected) == 1 else 1350))
                     row["passed"] = ok
                 except (TimeoutError, sp.TimeoutExpired):
                     row["failure"] = "timeout"
                 except Exception:
                     row["failure"] = "setup-or-receipt"
                 save("review")
+            # Never let a diagnostic change the full result or displace the
+            # ordinary attempts in the combined task.
+            for product in selected:
+                row = report["products"][product]
+                cases = row.get("trial", {}).get("cases", [])
+                if row["passed"] or not cases or "failure" in row:
+                    continue
+                attempted = {f"{case['case']}-{case['locale']}" for case in cases}
+                for name, count in FOLLOWUPS[product].items():
+                    if name in attempted:
+                        continue
+                    item = {"passed": False, "expected_requests": count}
+                    row.setdefault("diagnostics", {})[name] = item
+                    if monotonic() - started > 2480:
+                        item["failure"] = "time-remaining"
+                        continue
+                    save("independent")
+                    try:
+                        with services(product) as urls:
+                            left = 2630 - (monotonic() - started)
+                            if left < 60:
+                                raise TimeoutError
+                            ok = run_product(product, urls, item, min(left, 930), name)
+                        item["passed"] = ok
+                    except (TimeoutError, sp.TimeoutExpired):
+                        item["failure"] = "timeout"
+                    except Exception:
+                        item["failure"] = "setup-or-receipt"
+                    save("review")
         report["passed"] = all(row["passed"] for row in report["products"].values())
         report["finished"] = datetime.now(UTC).isoformat()
         save("complete" if report["passed"] else "incomplete")
