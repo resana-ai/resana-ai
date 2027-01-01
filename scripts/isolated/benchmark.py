@@ -334,6 +334,41 @@ def strong_binding(name, body, labels):
     )
 
 
+async def stored_channels(stack, received, unrelated):
+    """Separate duplicate claims, missing contact data and held reader input after a replay."""
+    from sqlalchemy import select
+
+    from kadr_api.db import tenant_session
+    from kadr_api.models import Candidate, CandidateContact
+
+    if not unrelated:
+        return {}
+    ids = {name: received[name][2]["candidate_id"] for pair in unrelated for name in pair}
+    async with tenant_session(stack.app.state.sessionmaker, stack.org) as session:
+        people = {p.id: p for p in await session.scalars(
+            select(Candidate).where(Candidate.tenant_id == stack.org, Candidate.id.in_(set(ids.values())))
+        )}
+        contacts = defaultdict(list)
+        for row in await session.scalars(select(CandidateContact).where(
+            CandidateContact.tenant_id == stack.org, CandidateContact.candidate_id.in_(set(ids.values()))
+        )):
+            fields = people[row.candidate_id].field_sources or {}
+            info = fields.get(row.kind) or {}
+            tag = "direct"
+            if info.get("low_confidence"):
+                if info.get("layout_contact_id") == row.id:
+                    tag = "layout"
+                elif info.get("scan_contact_id") == row.id:
+                    tag = "scan"
+                else:
+                    tag = "held"
+            channel = "email" if row.kind == "email" else "phone"
+            contacts[row.candidate_id].append(channel + "-" + tag + ("-claim" if row.claimed else ""))
+        def source(name):
+            return Path(name).suffix + ":" + "/".join(sorted(contacts[ids[name]]))
+        return dict(Counter(" + ".join(sorted(map(source, pair))) for pair in unrelated))
+
+
 def evidence_comparison(received, actual, expected, suggested):
     """Post-replay categories only. Neither identities nor contact values leave the job."""
     def channels(name, field):
@@ -479,6 +514,7 @@ async def verify(stack, recruiter, job, batches, received, labels, truth_pairs, 
     }
     if report["split"] in {"development", "holdout"}:
         report["duplicates"]["contact_sources"] = evidence_comparison(received, predicted, truth_pairs, suggested)
+        report["duplicates"]["unrelated_contacts"] = await stored_channels(stack, received, predicted - truth_pairs)
         def formats(pairs):
             return dict(Counter(
                 " + ".join(sorted((Path(a).suffix, Path(b).suffix))) for a, b in pairs
