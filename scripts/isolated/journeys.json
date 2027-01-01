@@ -1565,5 +1565,17 @@
       "services/jaryan-web/src/i18n/messages/en.json",
       "services/jaryan-web/src/i18n/messages/fa.json"
     ]
+  },
+  "jaryan-saved": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/saved-pages.test.tsx",
+      "services/jaryan-web/src/components/reading-controls.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/app/[locale]/(app)/saved/page.tsx"
+    ]
   }
 }
