@@ -31,6 +31,7 @@ ASSETS = {
 }
 CASES = {
     "kadr": ["kadr/field_reader", "kadr/job_writer"],
+    "absence": ["ahanroba/ooo_date_extractor"],
     "hire": ["kadr/job_brief", "ahanroba/ooo_date_extractor", "fori/ad_polish"],
     "shared": ["pazira/handbook_answer", "tavan/suggest-components"],
 }
@@ -116,7 +117,7 @@ def main():
     pins = inputs()
     suite = (guides.JOB / "inference-suite").read_text().strip()
     names = ["prompts/" + p for p in CASES[suite]]
-    expected = 2 * len(names)
+    expected = 2 * len(names) + (6 if suite == "absence" else 0)
     started = monotonic()
     result = dict(passed=False, revisions=pins, suite=suite, artifacts={}, scope="Local CPU model in OpenSandbox only")
     def save(phase):
@@ -130,6 +131,7 @@ def main():
         assert set(names) <= set(inventory)
         target = "tests/integration/test_core_inference.py"
         shutil.copyfile(guides.JOB / "core_inference.py", CORE / target)
+        shutil.copyfile(guides.JOB / "absence_cases.py", CORE / "tests/integration/absence_cases.py")
         shutil.copyfile(guides.JOB / "registry_fixtures.py", CORE / "tests/integration/registry_fixtures.py")
         xml = ROOT / "trial.xml"
         with server(result, save), database("resana-core") as urls:
@@ -137,6 +139,8 @@ def main():
             env = {key: os.environ[key] for key in (
                 "PATH", "HOME", "LANG", "TZ", "UV_PYTHON_DOWNLOADS", "PYTHONDONTWRITEBYTECODE"
             )}
+            if suite == "absence":
+                env["RESANA_ABSENCE_CASES"] = "1"
             test = subprocess.run([
                 ".venv/bin/python", "-m", "pytest", "--tb=short", "--show-capture=no", "--assert=plain",
                 "-q", "--junitxml", xml, target,

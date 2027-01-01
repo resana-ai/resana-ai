@@ -17,7 +17,7 @@ on:
       inference_suite:
         description: Bilingual prompt set for the OpenSandbox CPU inference task
         type: choice
-        options: [kadr, hire, shared]
+        options: [kadr, hire, shared, absence]
         default: kadr
       sample:
         description: Synthetic Kadr documents for the benchmark task
@@ -29,7 +29,7 @@ on:
         type: string
         required: false
       previews:
-        description: Space-separated repo=commit previews for guides, intake, development benchmarks journeys or a Kadr inference preview. Use repo=main for published journeys and public pages.
+        description: Space-separated repo=commit previews for guides, intake, development benchmarks journeys or a registered prompt preview. Use repo=main for published journeys and public pages.
         type: string
         required: false
       releases:

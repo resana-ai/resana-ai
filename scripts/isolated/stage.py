@@ -100,11 +100,12 @@ def preview(revisions, pairs, *, prompts=False):
         for item in files:
             name = item["filename"]
             if prompts:
-                if (repo != "kadr" or item["status"] != "modified" or name not in {
-                    "prompts/kadr/job_writer/prompt.yaml", "prompts/kadr/field_reader/prompt.yaml",
-                    "prompts/kadr/job_brief/prompt.yaml",
-                }):
-                    raise ValueError("The inference preview only accepts registered Kadr prompt files")
+                permitted = {
+                    "kadr": {f"prompts/kadr/{p}/prompt.yaml" for p in ("job_writer", "field_reader", "job_brief")},
+                    "ahanroba": {"prompts/ahanroba/ooo_date_extractor.yaml"},
+                }
+                if item["status"] != "modified" or name not in permitted.get(repo, ()):
+                    raise ValueError("The inference preview only accepts selected registered prompt files")
                 continue
             common = name == ".github/scripts/check_readmes.py"
             manual = repo == "resana-core" and re.fullmatch(
@@ -250,10 +251,10 @@ def main():
     elif task in {"registry", "inference"}:
         if task == "inference":
             suite = os.environ.get("INFERENCE_SUITE") or "kadr"
-            if suite not in {"kadr", "hire", "shared"}:
+            if suite not in {"kadr", "hire", "shared", "absence"}:
                 raise ValueError("Unknown inference suite")
             (JOB / "inference-suite").write_text(suite)
-            for name in ("inference.py", "core_inference.py"):
+            for name in ("inference.py", "core_inference.py", "absence_cases.py"):
                 shutil.copyfile(SOURCE / name, JOB / name)
         for name in ("guides", "theme", "refine", "journeys", "registry", "registry_exports",
                      "registry_fixtures", "registry_test"):

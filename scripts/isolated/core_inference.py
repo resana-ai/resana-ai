@@ -11,13 +11,14 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
+import absence_cases
 import yaml
 from harness import ROOT, Core, new_org, sign_up
 from jsonschema.validators import validator_for
 from registry_fixtures import CLIENT, TRIALS
 from sqlalchemy import select
 
-from resana_core.ai.router import ChatRequest
+from resana_core.ai.router import ChatRequest, parse_json_answer
 from resana_core.models import AiCall
 from resana_core.services import ai, billing
 from resana_core.settings import LlmModel, LlmProvider, Settings
@@ -321,12 +322,12 @@ async def register(core: Core, prompt: str, spec: Json, headers: dict[str, str])
 
 async def attempt(
     core: Core, org: str, prompt: str, locale: str, spec: Json, version: int,
-    headers: dict[str, str], seen: set[str], row: Json,
+    headers: dict[str, str], seen: set[str], row: Json, *, example: absence_cases.Example | None = None,
 ) -> None:
     product = prompt.split("/")[1]
     route = spec.get("params", {}).get("route") or "smart"
     cap = spec.get("params", {}).get("max_tokens", 2048)
-    payload = sample(prompt, locale)
+    payload = sample(prompt, locale) if example is None else {"text": example.text}
     started = monotonic()
     response = await core.http.post(
         "/platform/v1/ai/chat/completions",
@@ -360,6 +361,8 @@ async def attempt(
         row["metered"] = True
     if response.status_code != 200:
         assert call.status != "ok"
+        if response.status_code == 502:
+            row["invalid_classes"] = absence_cases.invalid_categories(response.json())
         row["step"] = "model-failure"
         return
 
@@ -382,20 +385,30 @@ async def attempt(
     schema = spec["output_schema"]
     assert validator_for(schema)(schema).is_valid(output)
     row.update(schema=True, step="quality")
-    row["indicators"] = indicators(prompt, locale, payload, output)
-    row["quality"] = quality(prompt, locale, payload, output)
+    if example is not None:
+        assert prompt == ABSENCE
+        row["indicators"] = absence_cases.indicators(output, example.expected)
+        row["quality"] = "ok" if output == example.expected else "unexpected-date"
+    else:
+        row["indicators"] = indicators(prompt, locale, payload, output)
+        row["quality"] = quality(prompt, locale, payload, output)
     row["passed"] = row["quality"] == "ok"
     row["step"] = "complete" if row["passed"] else "quality-failure"
 
 
 async def test_registered_prompts_on_local_cpu(core: Core) -> None:
     ids = selected()
+    extra = absence_cases.EXTRA if os.environ.get("RESANA_ABSENCE_CASES") == "1" else ()
+    assert not extra or ids == [ABSENCE]
     report: Json = {
-        "passed": False, "requested": 2 * len(ids), "verified": 0, "cases": [],
+        "passed": False, "requested": 2 * len(ids) + len(extra), "verified": 0, "cases": [],
         "input_tokens": 0, "output_tokens": 0, "deadline_seconds": DEADLINE,
     }
     save(report, "preflight")
     inventory = preflight(core, ids)
+    if extra:
+        absence_cases.check_contract(inventory[ABSENCE]["output_schema"], parse_json_answer)
+        report["contract_verified"] = True
     async with core.rt.sessionmaker() as session:
         assert await session.scalar(select(AiCall.id).limit(1)) is None
     save(report, "organization")
@@ -424,8 +437,10 @@ async def test_registered_prompts_on_local_cpu(core: Core) -> None:
         headers, version = registered[prompt]
         spec = inventory[prompt]
         definition = json.dumps(spec, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-        for locale in ("en", "fa"):
+        examples = [("en", None), ("fa", None)] + [(case.locale, case) for case in extra]
+        for locale, example in examples:
             row: Json = {
+                "case": example.label if example is not None else "standard",
                 "prompt": prompt, "locale": locale, "revision": version,
                 "definition_sha256": sha256(definition.encode()).hexdigest(),
                 "passed": False, "step": "request",
@@ -433,7 +448,7 @@ async def test_registered_prompts_on_local_cpu(core: Core) -> None:
             report["cases"].append(row)
             save(report, "inference")
             try:
-                await attempt(core, org, prompt, locale, spec, version, headers, seen, row)
+                await attempt(core, org, prompt, locale, spec, version, headers, seen, row, example=example)
             finally:
                 report["verified"] += int(row["passed"])
                 for key in ("input_tokens", "output_tokens"):
