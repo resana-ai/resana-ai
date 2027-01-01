@@ -278,6 +278,11 @@ def exercise(product, case, directory, row, pnpm):
         if product == "masir":
             flags.extend(["--all-groups", "--all-extras"])
         invoke(src, "uv", "sync", "--locked", *flags)
+        if product == "masir" and case.get("changed"):
+            # Format the selected files with the locked Python toolchain, including
+            # pre-existing companion tests. A main replay always uses untouched files.
+            row["step"] = "ruff"
+            invoke(src, ".venv/bin/ruff", "format", *(p for p in paths if p.endswith(".py")))
         if product == "jaryan":
             # The follow-up cases validate event payloads using jsonschema.
             # Install type declarations only, keeping locked runtime versions.
@@ -309,9 +314,10 @@ def exercise(product, case, directory, row, pnpm):
 
     hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
     row["formatted"] = {k: v for k, v in submitted.items() if v != hashes[k]}
-    if row["formatted"] and (
-        not case.get("prettier") or not row["formatted"].keys() <= set(case.get("changed", []))
-    ):
+    allowed = set(case["changed"]) if case.get("prettier") and case.get("changed") else set()
+    if api and product == "masir" and case.get("changed"):
+        allowed = {p for p in paths if p.endswith(".py")}
+    if not row["formatted"].keys() <= allowed:
         raise ValueError("Unexpected changes before running tests")
 
     # A component introduced by the patch has no before-state. Keep its
