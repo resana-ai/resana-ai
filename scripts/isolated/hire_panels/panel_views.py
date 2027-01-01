@@ -279,6 +279,25 @@ class Panel:
             await press(item, self.touch)
         self.view["pool_step"] = "draft"
         form = self.page.get_by_role("dialog", name=title, exact=True)
+        await expect(form).to_be_visible()
+        # Record geometry, never field contents. A portal can overflow without
+        # affecting the root viewport or any visible control on the page.
+        self.view.setdefault("pool_geometry", {})[mode] = await form.evaluate("""panel => {
+          const edges = n => {
+            const b = n.getBoundingClientRect();
+            return [Math.round(b.left), Math.round(b.right), n.scrollWidth - n.clientWidth];
+          };
+          const [start,end] = edges(panel);
+          const nodes = [...panel.querySelectorAll('*')].filter(el => el instanceof HTMLElement);
+          const rows = nodes.map((n,i) => {
+            const [left,right,over] = edges(n);
+            return {index:i, parent:nodes.indexOf(n.parentElement), tag:n.tagName.toLowerCase(),
+              left:left-start, right:end-right, over, position:getComputedStyle(n).position,
+              hidden:n.classList.contains('sr-only'), dir:getComputedStyle(n).direction};
+          });
+          return {panel:edges(panel), children:rows.filter(x =>
+            x.over>1 || x.left < -1 || x.right < -1).slice(0,20)};
+        }""")
         await fit(form)
         field = form.locator("#pool-name")
         await expect(field).to_have_value(expected)
