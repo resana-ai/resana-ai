@@ -130,6 +130,7 @@ def api_suite(slug, src, tests, output):
                     "lines": re.findall(r"([a-zA-Z_][a-zA-Z_0-9]*[.]py:[0-9]+)", body)[-4:],
                     "errors": sorted(set(re.findall(r"\b[A-Z][a-zA-Z]*(?:Exception|Error)\b", body)))[:4],
                     "assertion": "assert " in body or "AssertionError" in body,
+                    "attributes": re.findall(r"has no attribute '([a-zA-Z_][a-zA-Z0-9_]*)'", body)[:2],
                 })
     skipped = len(list(tree.iter("skipped")))
     return summary(result.returncode, len(cases),
@@ -161,6 +162,10 @@ def web_suite(src, case, output):
                    failed, data["numPendingTests"] + data.get("numTodoTests", 0), errors)
 
 
+def frontend_paths(paths):
+    return [p for p in paths if p.endswith((".ts", ".tsx", ".json", ".css"))]
+
+
 def quality(src, case):
     paths = case["tests"] + case["source"]
     if case["kind"] == "api":
@@ -180,7 +185,7 @@ def quality(src, case):
         ]
 
     if case.get("prettier"):
-        steps.append(("format", src, ["node_modules/.bin/prettier", "--check", *case.get("changed", paths)]))
+        steps.append(("format", src, ["node_modules/.bin/prettier", "--check", *frontend_paths(case.get("changed", paths))]))
     if case["kind"] == "api":
         if case.get("product") == "niroo":
             # pytest uses importlib mode for namespace packages under apps/api.
@@ -203,6 +208,22 @@ def quality(src, case):
             for line in result.stdout.splitlines()[:25]:
                 if re.search(r"(error TS\d+|would reformat|:[0-9]+:[0-9]+: |error: |[eo]rror  )", line, re.I):
                     print(line[:215])
+    if case.get("product") == "shafaf" and "apps/web/scripts/messages.py" in paths:
+        # Run the authoring command on a copy. Formatting may be applied separately.
+        with tempfile.TemporaryDirectory(dir=guides.ROOT) as tmp:
+            clone = Path(tmp) / "web"
+            shutil.copytree(src / "apps/web/scripts", clone / "scripts")
+            invoke(clone, "python", "scripts/messages.py", env={
+                **os.environ, "PYTHONPATH": str(src / "packages/py-common/src"),
+            })
+            checks["catalogs"] = all(
+                json.loads((clone / file).read_bytes()) ==
+                json.loads((src / "apps/web" / file).read_bytes())
+                for file in ("src/i18n/messages/en.json", "src/i18n/messages/fa.json")
+            )
+        checks["messages"] = invoke(
+            src / "apps/web", "python", "scripts/check_messages.py", check=False,
+        ).returncode == 0
     return checks
 
 
@@ -234,7 +255,7 @@ def exercise(product, case, directory, row, pnpm):
                "--frozen-lockfile", "--prefer-offline")
         if case.get("prettier") and case.get("changed"):
             row["step"] = "prettier"
-            invoke(src, "node_modules/.bin/prettier", "--write", *case["changed"])
+            invoke(src, "node_modules/.bin/prettier", "--write", *frontend_paths(case["changed"]))
 
     hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
     row["formatted"] = {k: v for k, v in submitted.items() if v != hashes[k]}

@@ -365,5 +365,31 @@
       "apps/web/src/messages/en/search.json",
       "apps/web/src/messages/fa/search.json"
     ]
+  },
+  "niroo-notes": {
+    "product": "niroo",
+    "kind": "web",
+    "prettier": true,
+    "source": [
+      "apps/web/src/components/candidate-notes.tsx"
+    ],
+    "tests": [
+      "apps/web/tests/unit/candidate-notes.test.tsx"
+    ]
+  },
+  "shafaf-replies": {
+    "product": "shafaf",
+    "kind": "web",
+    "prettier": true,
+    "source": [
+      "apps/web/src/components/employer/reply-box.tsx",
+      "apps/web/scripts/messages.py",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "tests": [
+      "apps/web/src/components/employer/reply-version.test.tsx",
+      "apps/web/src/components/employer/reply-box.test.tsx"
+    ]
   }
 }

@@ -83,7 +83,7 @@ def scan_work(totals, document, expected, canonical):
             else ("zero", "one", "pair", "many")[min(sum(counts), 3)])
     totals["work_years"][outcome + " " + date] += 1
     labels = (("role", reader._ROLES), ("company", reader._COMPANIES), ("dates", reader._PERIODS))
-    work = reader._work_lines(lines, scan=True)
+    work = reader._work_lines(lines)
     for (key, names), value in zip(labels[:2], row[:2], strict=True):
         seen = [canonical("name", text) for line in work if (text := reader._labeled(line, names))]
         if len(seen) == 1:
@@ -118,6 +118,41 @@ def scan_work(totals, document, expected, canonical):
         totals["work_date_layout"][outcome + " " + positions + " " + gap] += 1
 
 
+def pdf_work(totals, document, layout, expected, canonical):
+    from kadr_common.text import clean_fa
+    from kadr_intake import resume_fields as reader
+
+    def status(text):
+        read = document.model_copy(update={"pages": [text], "fields": {}})
+        field = reader.resume_fields(read).get("experience")
+        work = canonical("work", getattr(field, "value", None))
+        return "missing" if work is None else "exact" if work == expected else "wrong"
+
+    plain = document.pages[0]
+    outcome = status(plain)
+    totals["pdf_work"][outcome + " main " + status(layout) + " layout"] += 1
+    if outcome == "exact" or len(expected) != 1:
+        return
+    for key, page in (("main", plain), ("layout", layout)):
+        lines = [clean_fa(s) for s in page.splitlines() if s.strip()]
+        text = [canonical("name", s) or "" for s in lines]
+        missing = []
+        for part, value in zip(("role", "company", "start", "end"), expected[0], strict=True):
+            if not any(value in s for s in text):
+                missing.append(part + ("_reversed" if any(value[::-1] in s for s in text) else "_lost"))
+        totals["pdf_work_text"][key + " " + (" ".join(missing) or "intact")] += 1
+        found = reader._work_lines(lines, text_layer=True)
+        labels = (("role", reader._ROLES), ("company", reader._COMPANIES), ("dates", reader._PERIODS))
+        absent = [name for name, names in labels if not any(reader._labeled(line, names) for line in found)]
+        if not any(reader._heading(line) in reader._HISTORY_KEYS for line in found):
+            absent.append("heading")
+        totals["pdf_work_labels"][key + " " + (" ".join(absent) or "intact")] += 1
+        digits = expected[0][2:]
+        for raw, row in zip(lines, text, strict=True):
+            if any(year in row or year[::-1] in row for year in digits):
+                totals["pdf_work_dates"][key + " " + shape(raw)] += 1
+
+
 def collect(labels, inputs, prepared, canonical):
     from kadr_platform.services import documents
 
@@ -126,6 +161,7 @@ def collect(labels, inputs, prepared, canonical):
         "email_lines", "missed_layout_phone_lines", "scan_contact", "pdf_direction",
         "work_outcome", "work_errors", "work_unread", "work_years",
         "work_absent_labels", "work_date_layout", "work_anchor", "work_labels", "work_terms",
+        "pdf_groups", "pdf_work", "pdf_work_text", "pdf_work_labels", "pdf_work_dates",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
@@ -145,6 +181,7 @@ def collect(labels, inputs, prepared, canonical):
             continue
         plain = item.document.pages[0]
         layout = documents._layout_text(inputs[path], 0)
+        pdf_work(totals, item.document, layout, correct["work"], canonical)
         second = documents.contact_fields([layout])
         mail = canonical("email", getattr(fields.get("email"), "value", None))
         mobile = canonical("mobile", getattr(fields.get("phone"), "value", None))
@@ -168,4 +205,10 @@ def collect(labels, inputs, prepared, canonical):
                         order = ("forward" if local in digits else
                                  "reverse" if local[::-1] in digits else "fragmented")
                         totals["pdf_direction"][key + ":" + order] += 1
+                        blocks = re.findall(r"\d+", line)
+                        forms = [("groups", "".join(reversed(blocks))),
+                                 ("glyphs", "".join(part[::-1] for part in blocks))]
+                        matches = [tag for tag, value in forms if local in "".join(
+                            str(unicodedata.decimal(c)) for c in value)]
+                        totals["pdf_groups"][key + " " + order + " " + "+".join(matches)] += 1
     return {k: dict(v.most_common(None if k.startswith("work_") else 24)) for k, v in totals.items()}
