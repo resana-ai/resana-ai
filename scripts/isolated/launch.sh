@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_KIND:-}" == github-hosted ]]
-[[ "${TASK:-}" == runtime ]]
+[[ "${TASK:-}" =~ ^(runtime|packages|guides|screens)$ ]]
 root=${RUNNER_TEMP:?}
 server=$root/server/bin/opensandbox-server
 client=$root/client/bin/osb
@@ -55,7 +55,22 @@ osb command run -t 50m -o raw "$sandbox" --argv -- bash -eu -c '
   rm /tmp/input.tgz
   bash job/verify.sh "$1" "$2"
   tar -C output -cf /tmp/result.tar .
+  cd /tmp
+  sha256sum result.tar > manifest
+  split -b 25M -a 3 -d result.tar result-part-
+  ls -1 result-part-* >> manifest
 ' -- "$TASK" "$sandbox"
-osb file download "$sandbox" /tmp/result.tar "$root/result.tar"
+osb file download "$sandbox" /tmp/manifest "$root/manifest"
+cd "$root"
+[[ $(wc -l <manifest) -lt 82 ]]
+while read -r part; do
+  [[ "$part" =~ ^result-part-[0-9]{3}$ ]]
+  osb file download "$sandbox" "/tmp/$part" "$root/$part"
+  cat "$part" >>result.tar
+  rm "$part"
+done < <(tail -n +2 manifest)
+read -r digest filename <manifest
+[[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == result.tar ]]
+printf '%s  result.tar\n' "$digest" | sha256sum --check
 tar -tf "$root/result.tar" | grep -Fx ./runtime.json
 sha256sum "$root/result.tar"

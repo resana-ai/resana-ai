@@ -1,0 +1,108 @@
+"""Stage public inputs on the runner. The sandbox gets no Git or GitHub credentials."""
+
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "scripts/isolated"
+BUNDLE = Path(os.environ["RUNNER_TEMP"]) / "payload"
+JOB = BUNDLE / "job"
+PRODUCTS = json.loads((ROOT / "scripts/products.json").read_bytes())
+STABLE = re.compile(r"v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)", re.ASCII)
+
+
+def pin(repo, ref="refs/heads/main"):
+    url = f"https://github.com/resana-ai/{repo}.git"
+    for attempt in range(3):
+        try:
+            lines = subprocess.check_output(
+                ["git", "ls-remote", "--exit-code", url, ref, ref + "^{}"], timeout=45, text=True
+            ).splitlines()
+            refs = {key: sha for sha, key in (line.split() for line in lines)}
+            revision = refs.get(ref + "^{}", refs[ref])
+            if not re.fullmatch("[a-f0-9]{40}", revision):
+                raise ValueError("Expected a full commit ID")
+            return revision
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+
+
+def snapshot(repo, suffix, endpoint):
+    # Take public snapshots outside the sandbox to avoid shared anonymous rate limits.
+    api = subprocess.run(
+        ["gh", "api", f"repos/resana-ai/{repo}/{endpoint}"],
+        stdout=subprocess.PIPE,
+        timeout=60,
+    )
+    if api.returncode:
+        print(f"Requesting {repo} metadata directly inside OpenSandbox instead")
+        return
+    (JOB / "meta" / f"{repo}{suffix}.json").write_bytes(api.stdout)
+
+
+def scripts(task):
+    for suffix in (".sh", ".py"):
+        shutil.copyfile(SOURCE / (task + suffix), JOB / (task + suffix))
+
+
+def packages(pairs):
+    if not 1 <= len(pairs) <= 6:
+        raise ValueError("Provide one to six repo=vX.Y.Z releases")
+    selected = {}
+    for pair in pairs:
+        repo, _, tag = pair.partition("=")
+        if repo not in PRODUCTS or repo in selected or not STABLE.fullmatch(tag):
+            raise ValueError("Expected unique product names and stable release tags")
+        selected[repo] = tag
+    scripts("packages")
+    (JOB / "request.json").write_text(json.dumps(selected))
+    (JOB / "meta").mkdir()
+    for repo, tag in selected.items():
+        commit = pin(repo, "refs/tags/" + tag)
+        snapshot(repo, "", f"releases/tags/{tag}")
+        snapshot(repo, ".runs", f"actions/runs?head_sha={commit}&event=push&per_page=100")
+    shutil.copyfile(shutil.which("cosign"), JOB / "cosign")
+    for file in ("catalog.py", "test_catalog.py"):
+        shutil.copyfile(ROOT / "scripts" / file, JOB / file)
+    for file in ("releases.json", "PACKAGES.md", "scripts/products.json"):
+        (BUNDLE / file).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / file, BUNDLE / file)
+    marks = BUNDLE / "assets/marks"
+    marks.mkdir(parents=True)
+    for product in PRODUCTS.values():
+        file = product["chart"] + ".png"
+        shutil.copyfile(ROOT / "assets/marks" / file, marks / file)
+
+
+def main():
+    task = os.environ["TASK"]
+    pairs = os.environ.get("RELEASES", "").split()
+    if task != "packages" and pairs:
+        raise ValueError("Release tags only apply to the packages task")
+    if len(PRODUCTS) != 18 or not all(re.fullmatch(r"[a-z][a-z0-9-]*", n) for n in PRODUCTS):
+        raise ValueError("Unexpected registry")
+    JOB.mkdir(parents=True)
+    shutil.copyfile(SOURCE / "verify.sh", JOB / "verify.sh")
+    shutil.copyfile(ROOT / "scripts/products.json", JOB / "products.json")
+    if task == "packages":
+        packages(pairs)
+    elif task in {"guides", "screens"}:
+        scripts("guides")
+        if task == "screens":
+            scripts("screens")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            revisions = dict(zip(PRODUCTS, pool.map(pin, PRODUCTS), strict=True))
+        (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
+        print(json.dumps(revisions, indent=2))
+    elif task != "runtime":
+        raise ValueError("Unknown verification task")
+
+
+if __name__ == "__main__":
+    main()

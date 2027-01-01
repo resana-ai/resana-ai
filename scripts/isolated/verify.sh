@@ -17,6 +17,26 @@ Path("output/runtime.json").write_text(json.dumps(receipt, indent=2) + "\n")
 print(json.dumps(receipt))
 PY
 case "$1" in
-  runtime) ;;
+  runtime) exit 0 ;;
+  guides|screens|packages)
+    export DEBIAN_FRONTEND=noninteractive
+    sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
+    echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80retry
+    apt-get -qq update
+    apt-get -qq install -y --no-install-recommends git curl ca-certificates
+    python -m pip install -q --disable-pip-version-check uv==0.13.5
+    export UV_PYTHON_DOWNLOADS=never
+    ;;
   *) echo "Unknown task" >&2; exit 1 ;;
+esac
+
+case "$1" in
+  packages)
+    install -m 755 job/cosign /usr/local/bin/cosign
+    bash job/packages.sh
+    ;;
+  guides|screens)
+    bash job/guides.sh
+    if [[ "$1" == screens ]]; then bash job/screens.sh; fi
+    ;;
 esac

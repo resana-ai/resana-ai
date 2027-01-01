@@ -6,12 +6,17 @@ on:
       task:
         description: Verification to run in a fresh OpenSandbox
         type: choice
-        options: [runtime]
+        options: [runtime, packages, guides, screens]
         default: runtime
         required: true
+      releases:
+        description: Space-separated repo=vX.Y.Z pairs for packages only (one to six)
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   verify:
@@ -32,10 +37,16 @@ jobs:
           python -m venv "$RUNNER_TEMP/client"
           "$RUNNER_TEMP/server/bin/pip" -q install opensandbox-server==1.3.2
           "$RUNNER_TEMP/client/bin/pip" -q install opensandbox-cli==1.3.2 opensandbox==1.3.2
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        if: inputs.task == 'packages'
+        with:
+          cosign-release: "v3.1.7"
       - name: Prepare public inputs
-        run: |
-          mkdir -p "$RUNNER_TEMP/payload/job"
-          cp scripts/isolated/verify.sh "$RUNNER_TEMP/payload/job/"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ inputs.releases }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: python scripts/isolated/stage.py
       - name: Run checks in a disposable sandbox
         env:
           RUNNER_KIND: ${{ runner.environment }}
