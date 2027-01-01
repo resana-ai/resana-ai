@@ -1411,5 +1411,16 @@
     "source": [
       "apps/api/src/vaght_api/api/v1/bookings.py"
     ]
+  },
+  "core-keys": {
+    "product": "resana-core",
+    "kind": "api",
+    "tests": [
+      "tests/integration/test_workspace_navigation.py"
+    ],
+    "source": [
+      "src/resana_core/web/static/app.js"
+    ],
+    "browser": true
   }
 }

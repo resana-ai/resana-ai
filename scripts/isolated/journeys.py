@@ -201,6 +201,14 @@ def quality(src, case):
             steps.append(("mypy-tests", src, [
                 ".venv/bin/mypy", "--explicit-package-bases", *case["tests"],
             ]))
+        elif case.get("product") in {"masir", "vaght"}:
+            # Use the repositories' complete strict source targets. Their older
+            # fixture modules do not provide strict annotations.
+            targets = {
+                "vaght": ["apps/api/src", "apps/sync/src", "packages", "scripts"],
+                "masir": ["masir-api/src", "masir-planner/src"],
+            }
+            steps.append(("mypy", src, [".venv/bin/mypy", *targets[case["product"]]]))
         elif case.get("product") == "tajrobe":
             # Match namespace imports from the api, worker and test roots below.
             steps.append(("mypy", src, [".venv/bin/mypy", "--explicit-package-bases", *paths]))
@@ -223,9 +231,6 @@ def quality(src, case):
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / p) for p in paths_for_check)}
         if label == "mypy" and case.get("product") == "jaryan":
             roots = ("services/jaryan-api", "tests/support", "libs/jaryan-common")
-            env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / path) for path in roots)}
-        if label == "mypy" and case.get("product") == "masir":
-            roots = ("masir-api", "masir-api/src", "masir-planner/src")
             env = {**os.environ, "MYPYPATH": os.pathsep.join(str(src / path) for path in roots)}
         if label == "mypy" and case.get("product") == "kadr":
             env = {**os.environ, "MYPYPATH": str(src / "apps/api/tests/integration")}
@@ -270,6 +275,8 @@ def exercise(product, case, directory, row, pnpm):
     row.update(step="dependencies")
     if api:
         flags = [] if product == "resana-core" else ["--all-packages"]
+        if product == "masir":
+            flags.extend(["--all-groups", "--all-extras"])
         invoke(src, "uv", "sync", "--locked", *flags)
         if product == "jaryan":
             # The follow-up cases validate event payloads using jsonschema.
