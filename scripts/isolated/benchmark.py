@@ -334,6 +334,49 @@ def strong_binding(name, body, labels):
     )
 
 
+def evidence_comparison(received, actual, expected, suggested):
+    """Post-replay categories only. Neither identities nor contact values leave the job."""
+    def channels(name, field):
+        body = received[name][1]
+        kind = "mobile" if field == "phone" else "email"
+        submitted = {canonical(kind, x) for x in body[field + "s"] if x}
+        receipt = body["parsed"]["fields"].get(field, {})
+        parsed = canonical(kind, receipt["value"]) if receipt.get("value") else ""
+        if not submitted:
+            return ("parse-only" if parsed else "none"), ({parsed} if parsed else set())
+        if len(submitted) != 1:
+            return "multiple", submitted
+        if body["contacts_from_ocr"] or name.endswith(".jpg"):
+            source = "scan"
+        elif body.get(field + "_from_layout"):
+            source = "layout"
+        else:
+            source = "text"
+        tag = "agreed" if parsed in submitted else "changed" if parsed else "single"
+        return source + "-" + tag, submitted
+
+    def compare(pair):
+        shape = []
+        for kind in ("email", "phone"):
+            (sa, a), (sb, b) = (channels(item, kind) for item in pair)
+            if not a or not b:
+                result = "absent"
+            elif a & b:
+                result = "overlap"
+            else:
+                result = "different"
+            shape.append(kind + ":" + result + ":" + "/".join(sorted((sa, sb))))
+        return " ".join(shape)
+
+    return {
+        label: dict(Counter(compare(p) for p in records if all(n in received for n in p)))
+        for label, records in [
+            ("unrelated", actual - expected), ("missed", expected - actual),
+            ("correct_review", suggested & expected),
+        ]
+    }
+
+
 async def verify(stack, recruiter, job, batches, received, labels, truth_pairs, report):
     from sqlalchemy import select
 
@@ -434,7 +477,8 @@ async def verify(stack, recruiter, job, batches, received, labels, truth_pairs, 
             labels[a]["name"] == labels[b]["name"] for a, b in predicted - truth_pairs
         ),
     }
-    if report["split"] == "development":
+    if report["split"] in {"development", "holdout"}:
+        report["duplicates"]["contact_sources"] = evidence_comparison(received, predicted, truth_pairs, suggested)
         def formats(pairs):
             return dict(Counter(
                 " + ".join(sorted((Path(a).suffix, Path(b).suffix))) for a, b in pairs

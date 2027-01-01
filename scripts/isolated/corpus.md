@@ -27,6 +27,17 @@ and document styles, so this measures generalization to different synthetic
 people within that design. It cannot establish performance on arbitrary real
 applicants or replace a separately reviewed human evaluation.
 
+## First holdout outcome
+
+[Run 53163227334](https://github.com/resana-ai/resana-ai/actions/runs/53163227334)
+passed ten of eleven checks. It matched 59 known pairs and suggested five
+unrelated namesakes. Precision was 59/64 against the 98% threshold. Neither
+of the two automatic associations was incorrect. No incorrect deliverable
+contact was observed. The original holdout is now a regression sample.
+Further replays count reader agreement and disagreement after the database
+checks, without exporting names, addresses or phone numbers. An independent
+estimate requires a new sample and another frozen revision.
+
 ## Frozen Kadr evaluation, 1 January 2027
 
 The first holdout uses [Kadr ddaaa7f8e0](https://github.com/resana-ai/kadr/commit/ddaaa7f8e0660de1f0a193e0831f136602cacd17) on the generator and scorer in [de1f3d4](https://github.com/resana-ai/resana-ai/tree/de1f3d4294cf2b5c06fb44f3f71315f5f7f1c053/scripts/isolated).
