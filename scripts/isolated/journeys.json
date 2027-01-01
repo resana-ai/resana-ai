@@ -2105,5 +2105,48 @@
       "apps/portal/src/components/code-form.tsx"
     ],
     "prettier": true
+  },
+  "kadr-checkpoint": {
+    "product": "kadr",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_copilot_graph.py",
+      "apps/api/tests/integration/test_agent_team.py",
+      "apps/api/tests/integration/test_copilot.py",
+      "apps/platform/tests/unit/test_agent_runtime.py"
+    ],
+    "source": [
+      "apps/platform/src/kadr_platform/agentic/bench.py",
+      "apps/platform/src/kadr_platform/agentic/deep.py",
+      "apps/platform/src/kadr_platform/agentic/driver.py",
+      "apps/platform/src/kadr_platform/agentic/runner.py",
+      "apps/platform/src/kadr_platform/services/copilot.py"
+    ]
+  },
+  "tik-notice-link": {
+    "product": "tik",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_notice_destination.py",
+      "apps/api/tests/integration/test_lifecycle.py"
+    ],
+    "source": [
+      "apps/api/src/tik_api/services/disputes.py"
+    ],
+    "select": {
+      "apps/api/tests/integration/test_lifecycle.py": "test_dispute_notice_two_person_decision_and_new_report_version"
+    }
+  },
+  "tik-notice-reply": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/portal",
+    "tests": [
+      "apps/portal/src/components/notice-page.test.tsx"
+    ],
+    "source": [
+      "apps/portal/src/app/[locale]/c/[token]/notices/[noticeId]/page.tsx"
+    ],
+    "prettier": true
   }
 }
