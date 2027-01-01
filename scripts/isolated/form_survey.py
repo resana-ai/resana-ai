@@ -122,6 +122,105 @@ def _measure(gray, text, totals):
     return evidence, dates, fields_by_key
 
 
+
+def _decisions(gray, text, expected, canonical, totals):
+    """Trace rejections after scoring. Only store aggregate outcomes, without applicant values."""
+    from kadr_intake import image_resume as resume
+
+    source = job._lines(text)
+    key = "missing "
+    def event(name):
+        totals[key + name] += 1
+
+    if not source:
+        event("no lines")
+        return
+    given = job._YEAR.findall(job.normalize_fa(text))
+    if len(given) == 1 and resume._year_row(text, partial=True):
+        event("one year path")
+    candidate = years.printed_period(gray)
+    if not candidate:
+        event("no stable period")
+        return
+    band, dates = candidate
+    if len(crops := rows.above_period(gray, band)) < 2:
+        event("no aligned rows")
+        return
+    if not job._scope(text):
+        event("no scope")
+    if not job._consistent(source, dates):
+        source_pairs = [known for line in source if (known := job._period(job._labeled(line, job._PERIODS) or line))]
+        if source_pairs:
+            event("valid range conflict")
+        elif len(given) >= 2:
+            event("isolated years conflict")
+        else:
+            event("one year conflict")
+    else:
+        event("date consistent")
+    frame = job._frame(source)
+    if frame is None:
+        event("multiple inputs")
+        frame = {}
+    labels = {k: job._Evidence() for k in job._FIELDS}
+    for k, value in frame.items():
+        labels[k].add(value)
+    anchored = any(job._heading(s) in job._HISTORY_KEYS or job._labeled(s, job._PERIODS) for s in source)
+    joint = False
+    permits = True
+    for scale in (False, True):
+        panel = rows.read_rows(crops, resume._read, scaled=scale)
+        if not job._consistent(panel, dates):
+            event("panel dates")
+            permits = False
+        if any(job._heading(s) in job._OTHER_KEYS for s in panel):
+            event("panel section")
+            permits = False
+        pair = job._frame(panel)
+        if pair is None:
+            event("multiple panel labels")
+            permits = False
+            continue
+        joint |= len(pair) == 2
+        anchored |= any(job._heading(s) in job._HISTORY_KEYS for s in panel)
+        for k, value in pair.items():
+            labels[k].add(value)
+    if not anchored:
+        event("unanchored")
+    if joint:
+        event("both in panel")
+    if not job._both_rows(crops[-2:], labels, together=joint):
+        event("separate rows refused")
+        permits = False
+    reasons = []
+    for k, target in zip(("title", "company"), expected[:2], strict=True):
+        read = labels[k]
+        word = read.choose(frame.get(k, ""))
+        if word:
+            kind = "ok" if canonical("name", word) == target else "wrong"
+        elif read.choose(""):
+            kind = "original conflict"
+        elif not read.words:
+            kind = "no value"
+        else:
+            scores = read.isolated + read.labeled
+            rank = sorted(scores.values(), reverse=True)
+            top = scores.most_common(1)[0][0]
+            if canonical("name", top) != target:
+                kind = "uncertain wrong"
+            elif rank[0] == 1:
+                kind = "single"
+            else:
+                kind = "competing"
+        if job._word(frame.get(k, "")):
+            event(k + (" original correct" if canonical("name", frame[k]) == target else " original wrong"))
+        event(k + " " + kind)
+        reasons.append(kind)
+    condition = "blocked" if not permits else "unanchored" if not anchored else "unscoped" if not job._scope(text) else (
+        "date conflict" if not job._consistent(source, dates) else "eligible")
+    event("fields " + condition + " " + "/".join(reasons))
+
+
 def report(inputs, parsed, labels, canonical):
     if Path("/work/job/sample").read_text().strip() != "development":
         raise ValueError("Development comparisons only")
@@ -136,10 +235,19 @@ def report(inputs, parsed, labels, canonical):
         doc = item.document
         saved = fields.resume_fields(doc).get("experience")
         if saved:
+            actual = canonical("work", saved.value)
+            if actual != labels[path]["work"]:
+                if actual and len(actual) == 1 and isinstance(actual[0], tuple) and len(actual[0]) == 4:
+                    diff = [k for k, a, b in zip(("title", "company", "from", "to"), actual[0], labels[path]["work"][0]) if a != b]
+                    totals["incorrect " + str(saved.source) + " " + "/".join(diff)] += 1
+                else:
+                    totals["incorrect structure"] += 1
             continue
         totals["examined"] += 1
         with Image.open(BytesIO(inputs[path]), formats=["JPEG"]) as scan:
             gray = aligned_scan(scan) or scan.convert("L")
+        if hasattr(job, "_both_rows"):
+            _decisions(gray, doc.pages[0], labels[path]["work"][0], canonical, totals)
         value = _measure(gray, doc.pages[0], totals)
         if not value:
             continue
