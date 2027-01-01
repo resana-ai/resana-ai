@@ -208,7 +208,7 @@ def main():
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
-    elif task in {"shared-nav", "hire-nav"}:
+    elif task in {"shared-nav", "hire-nav", "talent-nav"}:
         for name in ("guides.py", "theme.py", "refine.py"):
             shutil.copyfile(SOURCE / name, JOB / name)
         if task == "shared-nav":
@@ -220,10 +220,15 @@ def main():
             (JOB / "career").mkdir()
             for name in ("runner.py", "product_build.py", "progress.py"):
                 shutil.copyfile(SOURCE / "career" / name, JOB / "career" / name)
-            (JOB / "hire-nav").mkdir()
-            for name in ("exercise.py", "hire_views.py", "launch.py", "receipt.py", "run.sh"):
-                shutil.copyfile(SOURCE / "hire-nav" / name, JOB / "hire-nav" / name)
-            products = ("resana-core", "niroo")
+            hire = task == "hire-nav"
+            folder = "hire-nav" if hire else "talent_nav"
+            views = "hire_views.py" if hire else "talent_views.py"
+            (JOB / folder).mkdir()
+            for name in ("exercise.py", views, "launch.py", "receipt.py", "run.sh"):
+                shutil.copyfile(SOURCE / folder / name, JOB / folder / name)
+            products = ("resana-core", "niroo") if hire else (
+                "resana-core", "vitrin", "separ", "tajrobe",
+            )
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))

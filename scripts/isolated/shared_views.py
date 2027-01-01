@@ -241,8 +241,14 @@ async def run_case(page, product, messages, base, issuer, email, password, first
     field = "name_" + lang if product == "tik" else "title"
     title = first[field]
     main = page.locator("main#main:visible")
-    primary = main.get_by_text(title, exact=True)
-    alternate = main.get_by_text(second[field], exact=True)
+    def item(record):
+        region = main
+        if product == "vaght":
+            region = main.locator(f'li a[href="{start}/{record["id"]}"]')
+        return region.get_by_text(record[field], exact=True)
+
+    primary = item(first)
+    alternate = item(second)
     await expect(primary).to_be_visible()
     await expect(alternate).to_be_visible()
     search = main.get_by_role("searchbox")
@@ -356,6 +362,16 @@ async def inspect_workspace(product, repo, issuer, base, email, password, first,
                     item["error"] = "timeout" if isinstance(error, (TimeoutError, BrowserTimeout)) else "check"
                     item["lines"] = [frame.lineno for frame in traceback.extract_tb(error.__traceback__)
                                      if Path(frame.filename).name == "shared_views.py"][-4:]
+                    if item["phase"] == "filter" and not page.is_closed():
+                        main = page.locator("main#main:visible")
+                        item["filter_state"] = {
+                            "lists": await main.locator("ul:visible").count(),
+                            "titles": await main.get_by_text(first.get("title", "n/a"), exact=True).count(),
+                            "matches": await main.locator(f'a[href$="/{first["id"]}"]:visible').count(),
+                            "search": await main.get_by_role("searchbox").count(),
+                            "alerts": await main.get_by_role("alert").count(),
+                            "links": await main.locator('a[href*="/event-types/"]:visible').count(),
+                        }
                     if item["phase"] == "breadcrumb-return":
                         path = urlsplit(page.url).path
                         home = ROUTES[product]["eventTypes"]
