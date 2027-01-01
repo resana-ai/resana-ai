@@ -55,6 +55,7 @@ def _geometry(raw):
 
 def analyze(totals, document, raw, expected, canonical):
     from kadr_common.text import clean_fa
+    from kadr_intake import image_contacts
     from kadr_intake.resume_fields import resume_fields
 
     def record(group, *values):
@@ -82,6 +83,11 @@ def analyze(totals, document, raw, expected, canonical):
                           default=(-1, ""))
     direction = _direction(value, expected["mobile"])
     record("number", phone, direction)
+    probe = getattr(image_contacts, "_rtl_mobile", None)
+    if probe and document.pages:
+        original = [clean_fa(s).casefold() for s in document.pages[0][:4000].splitlines() if s.strip()]
+        candidate = canonical("mobile", probe(original))
+        record("order", phone, direction, "candidate", outcome(candidate, "mobile"))
     if phone == "match":
         return
     mail = [i for i, row in enumerate(lines) if "@" in row]

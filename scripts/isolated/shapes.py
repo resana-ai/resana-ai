@@ -182,6 +182,18 @@ def reread_work(totals, labels, inputs, prepared, canonical):
                         else "prefix" if line.startswith(value) else "embedded")
                 marks = ("multiple" if line.count(":") > 1 else "colon" if ":" in line else "none")
                 totals["work_placement"][tag + " " + field + " " + side + " " + marks] += 1
+                before = line.partition(value)[0].rstrip(":")
+                keys = reader._ROLES if field == "role" else reader._COMPANIES
+                suffixes = [canonical("name", key) for key in keys]
+                if before in suffixes:
+                    suffix = "exact"
+                elif any(before.endswith(key) for key in suffixes):
+                    suffix = "embedded"
+                else:
+                    suffix = "unreadable"
+                prefix = ("email" if "@" in before else "digits" if re.search(r"\d", before)
+                          else "column" if ":" in before else "single")
+                totals["work_prefix"][tag + " " + field + " " + suffix + " " + prefix] += 1
         spans = [reader._labeled(line, reader._PERIODS) for line in rows]
         chunks = [re.findall(r"[0-9]+", canonical("name", span) or "") for span in spans if span]
         if len(chunks) == 1 and len(chunks[0]) == 2:
@@ -190,6 +202,12 @@ def reread_work(totals, labels, inputs, prepared, canonical):
                      "mirrored" if sorted(word[::-1] for word in pair) == [start, end] else
                      "full_conflict" if all(len(x) == 4 for x in pair) else "fragment")
             totals["work_year_direction"][tag + " " + state] += 1
+            if state == "full_conflict":
+                distance = min(sum(a != b for a, b in zip(start + end, x + y, strict=True))
+                               for x, y in (pair, pair[::-1]))
+                valid = all(re.fullmatch(r"(?:1[34]|19|20)\d{2}", x) for x in pair)
+                category = "plausible" if valid else "out_of_range"
+                totals["work_year_changes"][tag + " " + category + " " + str(distance)] += 1
         parsed = record.model_copy(update={"pages": [page], "fields": {}})
         field = reader.resume_fields(parsed).get("experience")
         work = canonical("work", getattr(field, "value", None))
@@ -259,6 +277,7 @@ def collect(labels, inputs, prepared, canonical):
         "pdf_groups", "pdf_work", "pdf_work_text", "pdf_work_labels", "pdf_work_dates",
         "work_visible", "work_placement", "work_reread", "work_confirmation",
         "work_year_direction", "work_budget",
+        "work_prefix", "work_year_changes",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
