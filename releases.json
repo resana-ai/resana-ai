@@ -82,19 +82,19 @@
     "tag": "v0.1.1"
   },
   "resana-core": {
-    "chart": "ghcr.io/resana-ai/charts/resana-core@sha256:5116a1c3e68a01043f5185f8e3bf7c01151bce3097b61c680f4c8b6aee7a815d",
+    "chart": "ghcr.io/resana-ai/charts/resana-core@sha256:7ecead331763bc38589accdb9b40cf4d519a57863e9a75c5bc370d98ef1e4171",
     "files": {
-      "chart-oci.txt": "sha256:51ca17999015dee30444c6c99f40824986651a1cf04d73dd36925cfaa5f5f8b3",
-      "images.json": "sha256:729223905e2674832cb8362617b3b98301026cd05b708d7853c43605cdc3d9bd",
-      "resana-core-2.0.1.tgz": "sha256:5aa344f756ea085e3fca98338535a4e01e0634919c6146ff134e52f0eb1dee1f"
+      "chart-oci.txt": "sha256:7bf6a8e44116c70a5060f9c11474dc37d83a7c494acad5e6b2dee6b5ee114670",
+      "images.json": "sha256:0a907daed4292a0c027efe20d05a2e05cc588dde6efe8e99d128817e92d50c41",
+      "resana-core-2.0.2.tgz": "sha256:fc683b27239460c962a244bb70a05591ea1f93da5d3a6b5121b0fc1a5ca6cea1"
     },
     "images": {
-      "core": "ghcr.io/resana-ai/resana-core@sha256:58739d3910dc2223eadd5ad4f362a203cf9bb7a6cf6972dfad5bc1601f757fef"
+      "core": "ghcr.io/resana-ai/resana-core@sha256:c920a80deea3cfcf9264cd557db663b6a8b79d91a20246f61b27e0469cfcae03"
     },
-    "manifest": "sha256:bfee55d71579afaa8dc5ad3d91df2abf75a456d3a113b40eb84b0daca1e7f234",
-    "release": "https://github.com/resana-ai/resana-core/releases/tag/v2.0.1",
-    "revision": "47b066616ff4cf4e3a67ed741ac010a1e057d36d",
-    "tag": "v2.0.1"
+    "manifest": "sha256:fe311b90d9354ccfc5aab96ba7b695747eab359379faa566ca6b5309f2c851ee",
+    "release": "https://github.com/resana-ai/resana-core/releases/tag/v2.0.2",
+    "revision": "76301e12b96810fb4e69ac5968df040dfe504137",
+    "tag": "v2.0.2"
   },
   "separ": {
     "chart": "ghcr.io/resana-ai/charts/separ@sha256:b6bfadfcc371363632e81b267522288be16c20f832215258d065aebc0efb32b4",
@@ -153,43 +153,43 @@
     "tag": "v1.0.1"
   },
   "tik": {
-    "chart": "ghcr.io/resana-ai/charts/tik@sha256:ddb62e49c8ab77dbba5b93ed5c3a01a591f9f1e0df05b7fc06e84aef6d2c5922",
+    "chart": "ghcr.io/resana-ai/charts/tik@sha256:274c3bbf250083c7e6ea07a84b8f639c629b4ff41619680e3721dc27fe3081ec",
     "files": {
-      "chart-oci.txt": "sha256:485ec25d3d931c6abf9ee152c5d8673068d7d590543ca84b9234648f6569b6de",
-      "event-schemas.tar.gz": "sha256:9902ad2813dbf3027c6fa40eda993ffe4de51e991b728c24434c8a2b215b29ce",
-      "images.json": "sha256:f052a75d2743dc561d92fced7ee0cebf2671e10c32d1aa4c8b03cb1b0982892d",
+      "chart-oci.txt": "sha256:df73b68bf9266d05d1f14a2ec4558507838ee3d7416dbedccbb3c15cbe471853",
+      "event-schemas.tar.gz": "sha256:853c9ecfa42d6669f57ccc8dd0d27ec9bc4393e076dc328e085da9d89bfd6749",
+      "images.json": "sha256:5f682b89a19bb4ce9db0211ae49a334ffaa95b306c6ca7bc456d27d7595db440",
       "openapi.json": "sha256:63e83e0e117a948ae6e9ee02698ddda053d19e42bd51adaffcdac2b15f328265",
-      "tik-0.1.1.tgz": "sha256:392fc82793b40964782968855c0d5c12c714d6fc81b50c3f108de5929e90c2fc"
+      "tik-0.1.3.tgz": "sha256:108a4b207bd71ce61caf3a32e7d295f008ae5a2a80953a8355585d7eeb7f19d9"
     },
     "images": {
-      "api": "ghcr.io/resana-ai/tik/api@sha256:37a922061497209285d765a344ac9ca71a6926909138c4819973fb71836b4989",
-      "checks": "ghcr.io/resana-ai/tik/checks@sha256:b08fc4fd8c1de227ad9afd45ae4fdc0ad9cc2ad015c452f67fc1d5f12cbd3e87",
-      "portal": "ghcr.io/resana-ai/tik/portal@sha256:75c4ff8da800f8462a23a2b87552d2b6388c9d9c02c1badef40bd1ad62a54078",
-      "web": "ghcr.io/resana-ai/tik/web@sha256:9bb846b510ecc8f66ad5b2432f39a47cf626c2f76cf5f15820fe7afe139454e2"
+      "api": "ghcr.io/resana-ai/tik/api@sha256:181db9170ef2a3c44ac84adf0d855ecc31deae3bebbe004b56421eea2206479c",
+      "checks": "ghcr.io/resana-ai/tik/checks@sha256:fa14085c8921ac68e65defa89c3473d9595944cb8c24b8f524998ee1898d35f8",
+      "portal": "ghcr.io/resana-ai/tik/portal@sha256:480d1160216c4d4136a6cfc849aa8aca9def8cb649597c3315018643efe90223",
+      "web": "ghcr.io/resana-ai/tik/web@sha256:dead5bcf6ca36f22154de0d7795221cb8063c883c393ace67873197e64f9b5fc"
     },
-    "manifest": "sha256:cb394324769f8c73e7a79564a34e1bdb30cff2249ae8e5fb42fe0455f4f11537",
-    "release": "https://github.com/resana-ai/tik/releases/tag/v0.1.1",
-    "revision": "e1da2554e5569db193aff0ee583c849903a29999",
-    "tag": "v0.1.1"
+    "manifest": "sha256:3f2bf0524be3d0867d1b0a70f0c572eda57430171da290d3d7575064e1cd618c",
+    "release": "https://github.com/resana-ai/tik/releases/tag/v0.1.3",
+    "revision": "daa4dd572f9e4495a3b00de3a81f6b545e0aefb6",
+    "tag": "v0.1.3"
   },
   "vaght": {
-    "chart": "ghcr.io/resana-ai/charts/vaght@sha256:d7c00617b5628574c81c3a9e2c5db4a915113b39d72662cc5ab42f5908bde5a0",
+    "chart": "ghcr.io/resana-ai/charts/vaght@sha256:5d7ba7f064d5cfae51c0d6065a2bac0a57460a7b0f6c2cf6cfa19c3a5073fd5c",
     "files": {
-      "chart-oci.txt": "sha256:b457b6f9ce64c75f3b16314bba3baf5ac897dfc6d55b43e27425ab16104ca90a",
-      "event-schemas.tar.gz": "sha256:169c74350744987d12eef90d58f749578a426ae12e0a99a0971daa01f47cdff3",
-      "images.json": "sha256:dd866c490819684b2e4b203a16c0067fc7d7f839c747cdb7aa9052e43d2de83c",
+      "chart-oci.txt": "sha256:4309669535f570a032b644fc4b1ff82ebc68ce7fe7564b539e4bf6c2190f9c84",
+      "event-schemas.tar.gz": "sha256:391b04ed4507f6f7698bdcfd94208f9387b9555a5ab06c316cd53bc3a53323f3",
+      "images.json": "sha256:7878cd917e889063d5688131fba8aec52b59b08ca19fc92a4d5dd50176c4d013",
       "openapi.json": "sha256:fbda33affc4d350b7c4102e6674c188d8b8695dae5bb6efdf8060b4a495ea4f3",
-      "vaght-0.1.0.tgz": "sha256:ade9bf3976c2d337bae7e91c1296d85d90318536b47c2c130e2f0ec0ca6ec41a"
+      "vaght-0.1.2.tgz": "sha256:d57e18e2c6a7f4b7d81ce29f5e7f249db80a7a2f4cd805f77678a5a160af8b4c"
     },
     "images": {
-      "api": "ghcr.io/resana-ai/vaght/api@sha256:08dac9093753bf46e162d6ea711eebdc1d0268b4222971c46545e3a2c9667bca",
-      "sync": "ghcr.io/resana-ai/vaght/sync@sha256:8e391fe35099f027b4bd56e60fd3cf5066442f1e982a7c40f71552946726bbad",
-      "web": "ghcr.io/resana-ai/vaght/web@sha256:557c5b6f08cab2465ce45ded999836beb6a284579632d646ce9db91dc6affa21"
+      "api": "ghcr.io/resana-ai/vaght/api@sha256:e5e60ee24f710681054196c427908539ac6ec677a2c08712dd77ceca5dcb40b8",
+      "sync": "ghcr.io/resana-ai/vaght/sync@sha256:9a03db88ea23d626122803c0762e24b6c0600edbc162a9d698b0caa4e2b0d708",
+      "web": "ghcr.io/resana-ai/vaght/web@sha256:083b2be9d23e8c760ce765d39e18c8d515aea78c54d38d12cdf2bb4cac11a309"
     },
-    "manifest": "sha256:57f6cce9f748d0b567ad3023571fe753402ac9556eaefb21c35cf3fcdf0effb3",
-    "release": "https://github.com/resana-ai/vaght/releases/tag/v0.1.0",
-    "revision": "26eb7ae6884212af31fb8e90f28f99113f7b6e3f",
-    "tag": "v0.1.0"
+    "manifest": "sha256:422044baf4ca3d1147d49923a9f8a0c2a1ae79f1febdf0c56fa51116a45491c2",
+    "release": "https://github.com/resana-ai/vaght/releases/tag/v0.1.2",
+    "revision": "b248c3ea4b24590b162bce9077f53d0c3311bf86",
+    "tag": "v0.1.2"
   },
   "vitrin": {
     "chart": "ghcr.io/resana-ai/charts/vitrin@sha256:438e82fff7a63bdc4e6e095cd15785ebb0efeaef64e1a80c04c79716c180457a",
