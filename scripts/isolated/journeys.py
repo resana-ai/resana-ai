@@ -334,7 +334,7 @@ def exercise(product, case, directory, row, pnpm):
         if product == "masir":
             flags.extend(["--all-groups", "--all-extras"])
         invoke(src, "uv", "sync", "--locked", *flags)
-        if product in {"masir", "jooya"} and case.get("changed"):
+        if product in {"masir", "jooya", "fori"} and case.get("changed"):
             # Format the selected files with the locked Python toolchain, including
             # pre-existing companion tests. A main replay always uses untouched files.
             row["step"] = "ruff"
@@ -373,7 +373,7 @@ def exercise(product, case, directory, row, pnpm):
     hashes = row["sources"] = {name: guides.digest(src / name) for name in paths}
     row["formatted"] = {k: v for k, v in submitted.items() if v != hashes[k]}
     allowed = set(case["changed"]) if case.get("prettier") and case.get("changed") else set()
-    if api and product in {"masir", "jooya"} and case.get("changed"):
+    if api and product in {"masir", "jooya", "fori"} and case.get("changed"):
         allowed = {p for p in paths if p.endswith(".py")}
     if not row["formatted"].keys() <= allowed:
         raise ValueError("Unexpected changes before running tests")
