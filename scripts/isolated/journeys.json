@@ -1823,5 +1823,20 @@
       "apps/api/src/sohbat_api/api/v1/kits.py",
       "apps/api/src/sohbat_api/api/v1/internal.py"
     ]
+  },
+  "kadr-routing": {
+    "product": "kadr",
+    "kind": "web",
+    "web": "apps/careers",
+    "tests": [
+      "apps/careers/test/locale-navigation.test.ts",
+      "apps/careers/test/localize.test.ts",
+      "apps/careers/test/format.test.ts"
+    ],
+    "source": [
+      "apps/careers/src/proxy.ts",
+      "apps/careers/src/app/[locale]/c/[company]/jobs/[slug]/page.tsx",
+      "apps/careers/src/app/[locale]/c/[company]/jobs/[slug]/applied/page.tsx"
+    ]
   }
 }
