@@ -503,6 +503,10 @@ async def test_public_intake(stack, factory, monkeypatch):
             if hasattr(form_survey.years, "_find"):
                 report["form_survey"] = form_survey.report(inputs, parsed, labels, canonical)
                 save(report, "column_layout")
+                if hasattr(form_survey.job, "_ink_label"):
+                    import company_survey
+                    report["company_survey"] = company_survey.report(inputs, parsed, labels, canonical)
+                    save(report, "printed_labels")
             report["structure"] = shapes.collect(labels, inputs, parsed, canonical)
         save(report, "measured")
     except Exception as error:

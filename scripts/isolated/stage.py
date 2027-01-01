@@ -276,7 +276,7 @@ def main():
                 raise ValueError("Freeze the benchmark candidate at the current public Kadr revision")
             shutil.copyfile(SOURCE / "corpus.py", JOB / "corpus.py")
             if sample == "development":
-                for module in ("shapes.py", "scan_contacts.py", "work_years.py", "ocr_models.py", "form_survey.py"):
+                for module in ("shapes.py", "scan_contacts.py", "work_years.py", "ocr_models.py", "form_survey.py", "company_survey.py"):
                     shutil.copyfile(SOURCE / module, JOB / module)
             (JOB / "sample").write_text(sample + "\n")
         (JOB / "revisions.json").write_text(json.dumps(revisions))
