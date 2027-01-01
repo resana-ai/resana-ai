@@ -175,6 +175,36 @@ def writer_check(out: Json, payload: Json, locale: str) -> str:
     return "wording" if inclusive.check(text) else "ok"
 
 
+def indicators(prompt: str, locale: str, payload: Json, out: Json) -> Json:
+    """Export only structural checks. No application text, provider message or model output."""
+    if prompt == FIELD:
+        items = out.get("fields", [])
+        field = items[0] if len(items) == 1 else {}
+        return {
+            "items": len(items),
+            "ref": field.get("ref") == payload["fields"][0]["ref"],
+            "line": field.get("line") == payload["lines"][0]["n"],
+            "absent": field.get("value") is None,
+            "numeric": str(field.get("value", "")).isdecimal(),
+            "value": field.get("value") == "3",
+            "line_as_value": field.get("value") == str(payload["lines"][0]["n"]),
+        }
+    if prompt == WRITER:
+        source = out.get("description_" + locale)
+        other = out.get("description_" + ("fa" if locale == "en" else "en"))
+        projected = dict(out, **{"description_" + ("fa" if locale == "en" else "en"): None})
+        return {
+            "requested_present": bool((source or "").strip()),
+            "other_absent": other is None,
+            "other_blank": isinstance(other, str) and not other.strip(),
+            "title_ok": out.get("title") == payload["title"],
+            "has_placeholder": ("[to be completed]" if locale == "en" else "[تکمیل شود]") in (source or "").casefold(),
+            "salary_gap": "salary" in out.get("missing_fields", []),
+            "requested_quality": writer_check(projected, payload, locale),
+        }
+    return {}
+
+
 def quality(prompt: str, locale: str, payload: Json, out: Json) -> str:
     en = locale == "en"
     if prompt == WRITER:
@@ -352,6 +382,7 @@ async def attempt(
     schema = spec["output_schema"]
     assert validator_for(schema)(schema).is_valid(output)
     row.update(schema=True, step="quality")
+    row["indicators"] = indicators(prompt, locale, payload, output)
     row["quality"] = quality(prompt, locale, payload, output)
     row["passed"] = row["quality"] == "ok"
     row["step"] = "complete" if row["passed"] else "quality-failure"

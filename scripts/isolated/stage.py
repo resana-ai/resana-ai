@@ -80,7 +80,7 @@ def packages(pairs):
         shutil.copyfile(ROOT / "assets/marks" / file, marks / file)
 
 
-def preview(revisions, pairs):
+def preview(revisions, pairs, *, prompts=False):
     """Limit candidate commits to manual inputs one revision above public main."""
     used = set()
     for pair in pairs:
@@ -99,6 +99,13 @@ def preview(revisions, pairs):
             raise ValueError("Unexpected number of changed manual inputs")
         for item in files:
             name = item["filename"]
+            if prompts:
+                if (repo != "kadr" or item["status"] != "modified" or name not in {
+                    "prompts/kadr/job_writer/prompt.yaml", "prompts/kadr/field_reader/prompt.yaml",
+                    "prompts/kadr/job_brief/prompt.yaml",
+                }):
+                    raise ValueError("The inference preview only accepts registered Kadr prompt files")
+                continue
             common = name == ".github/scripts/check_readmes.py"
             manual = repo == "resana-core" and re.fullmatch(
                 r"scripts/(?:(?:guides|examples|manual-notes)/[a-z-]+[.]json|"
@@ -180,7 +187,7 @@ def main():
     task = os.environ["TASK"]
     pairs = os.environ.get("RELEASES", "").split()
     previews = os.environ.get("PREVIEWS", "").split()
-    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark", "public"}:
+    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark", "public", "inference"}:
         raise ValueError("This task does not accept previews")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")
@@ -250,6 +257,8 @@ def main():
                     "pazir", "shafaf", "sohbat", "tavan", "tik")
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        if task == "inference" and previews:
+            preview(revisions, previews, prompts=True)
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
     elif task == "career":
