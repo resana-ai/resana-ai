@@ -1830,6 +1830,7 @@
     "web": "apps/careers",
     "tests": [
       "apps/careers/test/locale-navigation.test.ts",
+      "apps/careers/vitest.config.ts",
       "apps/careers/test/localize.test.ts",
       "apps/careers/test/format.test.ts"
     ],
@@ -1838,5 +1839,28 @@
       "apps/careers/src/app/[locale]/c/[company]/jobs/[slug]/page.tsx",
       "apps/careers/src/app/[locale]/c/[company]/jobs/[slug]/applied/page.tsx"
     ]
+  },
+  "niroo-weight": {
+    "product": "niroo",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/tests/unit/error-page.test.tsx",
+      "apps/web/tests/unit/landing-scene.test.tsx",
+      "apps/web/tests/unit/landing-startup.test.tsx",
+      "apps/web/tests/unit/guide-art.test.tsx",
+      "apps/web/tests/unit/panel-review.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/error.tsx",
+      "apps/web/src/components/guide-art.tsx",
+      "apps/web/src/components/hiring-scene.tsx",
+      "apps/web/src/components/panel-review.tsx",
+      "apps/web/src/components/product-guide.tsx",
+      "apps/web/src/components/hiring-scene.module.css",
+      "apps/web/src/components/hiring-panel.module.css",
+      "apps/web/src/components/product-guide.module.css"
+    ],
+    "prettier": true
   }
 }
