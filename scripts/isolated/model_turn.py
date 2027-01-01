@@ -242,6 +242,15 @@ async def observed_chat(proof, rid=None, *, check_candidate=None):
                     max_tokens=amount(body.get("max_tokens")),
                     core_estimate=ChatRequest(messages=messages, tools=tools).prompt_tokens(),
                 )
+                if PRODUCT == "jaryan" and phase == "reply" and messages:
+                    result = str(messages[-1].get("content") or "")
+                    info["answer_context"] = {
+                        "pending_staff": '"staff_review"' in result,
+                        "saved_state": '"already_saved"' in result,
+                        "link_included": '"url"' in result,
+                        "removal": '"removed_from_saved_jobs"' in result,
+                        "has_approval_id": '"approval_id"' in result,
+                    }
                 if check_candidate is not None and info["result"] == "choice":
                     info["candidate"] = await check_candidate(responses[id(request)].json())
                 need_tokens = not (info.get("n_prompt_tokens") or info.get("prompt_tokens"))
@@ -273,7 +282,9 @@ def quiet_clock(value, expected):
     plain = value.strip().translate(DIGITS)
     match = re.fullmatch(r"([01]?[0-9]|2[0-3]):([0-5][0-9])(:00)?", plain)
     if not match:
-        return {**result, "format": "other"}
+        return {**result, "format": "other", "length": min(32, len(plain)),
+                "clock_prefix": plain.startswith(expected),
+                "zone_suffix": bool(re.search(r"(Z|[+-][0-9]{2}:[0-9]{2})$", plain))}
     clock = f"{int(match[1]):02d}:{match[2]}"
     return {
         **result, "clock": label(clock, QUIET_TIMES), "same_time": clock == expected,
@@ -613,6 +624,18 @@ async def action(proof, db, owner, instruction, name, expected, *, choose=None):
         proof.row["reply_times"] = {
             "count": len(times),
             "endpoints": [quiet_clock(t, expected[k]) for k, t in zip(QUIET_KEYS, times)],
+        }
+    if PRODUCT == "jaryan":
+        text = answer.lower().replace("\u200c", " ").replace("*", "")
+        proof.row["answer_signals"] = {
+            key: bool(re.search(pattern, text))
+            for key, pattern in {
+                "en": r"[a-z]{3,}", "fa": r"[آ-ی]{3,}", "saved": r"\bsaved\b",
+                "says_not_saved": r"\b(?:not|never|couldn't|wasn't)\b.{0,32}\bsave",
+                "claims_application": r"\b(?:i|we) (?:also )?applied\b",
+                "fa_report": "گزارش", "fa_sent": "ثبت|ارسال|فرستاد|بررسی",
+                "fa_waiting": "منتظر تأیید شما", "fa_negative": "نشد|نکرد|نتوانست",
+            }.items()
         }
     proof.mark("acknowledgement")
     confirm(proof.row["case"], lang, answer, expected)

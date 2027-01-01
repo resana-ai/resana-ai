@@ -245,6 +245,10 @@ def correction_checks(lang, original, target, body):
     else:
         flags.update(
             corrected_spelling="تمرین" in words and "تمیرن" not in words,
+            original_spelling="تمیرن" in words,
+            corrected_form="تمرین" in words,
+            words=len(words),
+            surrounding_exact=words[:3] + words[4:] == "این هفته پایتون کردم و مفید بود".split(),
             proper_noun="پایتون" in words,
             same_words_ignoring_case_punctuation=words == "این هفته پایتون تمرین کردم و مفید بود".split(),
         )
