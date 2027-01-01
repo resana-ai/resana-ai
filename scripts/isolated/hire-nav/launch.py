@@ -15,6 +15,7 @@ import receipt
 
 JOB = Path("/work/job")
 HERE = JOB / "hire-nav"
+LIGHTHOUSE = (HERE / "lighthouse").is_file()
 sys.path[:0] = [str(JOB), str(JOB / "career")]
 import guides
 import theme
@@ -55,12 +56,25 @@ def prepare():
            "--ignore-scripts", directory=repo)
     receipt.update(phase="fonts", manager=manager, node=theme.NODE)
     invoke("node", "scripts/fonts.mjs", directory=app)
-    receipt.update(phase="build")
-    invoke("node", "node_modules/next/dist/bin/next", "build", "--webpack", directory=app)
+    if LIGHTHOUSE:
+        from web_budget import install
+        install(pnpm, invoke)
+    receipt.update(phase="build", bundler="turbopack" if LIGHTHOUSE else "webpack")
+    flags = () if LIGHTHOUSE else ("--webpack",)
+    invoke("node", "node_modules/next/dist/bin/next", "build", *flags, directory=app)
     standalone = app / ".next/standalone/apps/web"
     assert (standalone / "server.js").is_file()
     for part in ("public", ".next/static"):
         shutil.copytree(app / part, standalone / part, dirs_exist_ok=True)
+
+
+def complete():
+    if not receipt.complete():
+        return False
+    if not LIGHTHOUSE:
+        return True
+    from web_budget import complete as measured
+    return measured(receipt.read())
 
 
 def exercise(urls):
@@ -86,7 +100,7 @@ def exercise(urls):
             env=env, cwd=CORE, start_new_session=True, stdout=sp.PIPE, stderr=sp.STDOUT,
         ) as child:
             try:
-                raw = child.communicate(timeout=480)[0].decode(errors="replace")
+                raw = child.communicate(timeout=1200 if LIGHTHOUSE else 480)[0].decode(errors="replace")
             except sp.TimeoutExpired:
                 os.killpg(child.pid, signal.SIGKILL)
                 child.communicate()
@@ -95,9 +109,10 @@ def exercise(urls):
         target.unlink()
     clean = bool(re.search(r"^live model requests: 0\s*$", raw, re.M))
     receipt.update(zero_model_requests_confirmed=clean)
-    if child.returncode or "1 passed" not in raw or not receipt.complete():
+    if child.returncode or "1 passed" not in raw or not complete():
         locations = re.findall(
-            r"\b(?:test_hire_navigation|hire_views|receipt|conftest|harness)[.]py:[0-9]+\b", raw
+            r"\b(?:test_hire_navigation|hire_views|web_budget|receipt|conftest|harness)[.]py:[0-9]+\b",
+            raw,
         )
         receipt.update(locations=locations[-6:])
         raise RuntimeError("incomplete")
@@ -109,17 +124,19 @@ def main():
     assert json.loads(Path("/work/output/runtime.json").read_bytes())["task"] == "hire-nav"
     assert sys.version_info[:2] == (3, 14) and not sys.flags.optimize
     started = monotonic()
-    receipt.write({"product": "niroo", "passed": False, "phase": "source", "views": {}})
+    receipt.write({"product": "niroo", "passed": False, "phase": "source",
+                   "measure_public": LIGHTHOUSE, "views": {}})
     try:
         prepare()
         receipt.update(phase="services")
         with services("niroo") as urls:
             exercise(urls)
             receipt.update(phase="cleanup")
-        receipt.update(phase="complete", passed=receipt.complete())
+        receipt.update(phase="complete", passed=complete())
     except Exception as exc:
-        receipt.update(failure="timeout" if isinstance(exc, (TimeoutError, sp.TimeoutExpired))
-                       else "incomplete")
+        if "failure" not in receipt.read():
+            receipt.update(failure="timeout" if isinstance(exc, (TimeoutError, sp.TimeoutExpired))
+                           else "incomplete")
     finally:
         receipt.update(seconds=round(monotonic() - started, 2), finished=datetime.now(UTC).isoformat())
     result = receipt.read()

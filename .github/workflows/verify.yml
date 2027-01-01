@@ -9,6 +9,10 @@ on:
         options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys, registry, career, public, hire-nav, shared-nav, talent-nav, hire-panels, shared-panels, team-nav, inference, career-model, applicant-nav, guest-nav]
         default: runtime
         required: true
+      lighthouse:
+        description: Check Niroo public budgets after hire-nav (isolated synthetic vacancy)
+        type: boolean
+        default: false
       career_suite:
         description: Product for the synthetic career-model trial
         type: choice
@@ -29,7 +33,7 @@ on:
         type: string
         required: false
       previews:
-        description: Space-separated repo=commit previews for guides, intake, development benchmarks journeys or a registered prompt preview. Use repo=main for published journeys and public pages.
+        description: Space-separated repo=commit pairs for reviewed previews. Use case=commit for journeys or navigation and model replays, or repo=main for public pages.
         type: string
         required: false
       releases:
@@ -68,6 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEWS: ${{ inputs.previews }}
+          LIGHTHOUSE: ${{ inputs.lighthouse }}
           CAREER_SUITE: ${{ inputs.career_suite }}
           INFERENCE_SUITE: ${{ inputs.inference_suite }}
           SAMPLE: ${{ inputs.sample }}

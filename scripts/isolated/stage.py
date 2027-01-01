@@ -158,6 +158,38 @@ def journeys(pairs):
     (JOB / "journeys.json").write_text(json.dumps(selected, indent=2))
 
 
+def workflow_revisions(task, pairs, revisions):
+    """Only replay reviewed files in an isolated copy, never on the Actions host."""
+    assignments = {
+        "hire-nav": {"niroo-weight"},
+        "applicant-nav": {"kadr-routing"},
+        "career-model": {"jaryan-schema"},
+    }
+    allowed = assignments[task]
+    cases = json.loads((SOURCE / "journeys.json").read_bytes())
+    used = set()
+    for pair in pairs:
+        key, _, sha = pair.partition("=")
+        if key not in allowed or not re.fullmatch("[a-f0-9]{40}", sha):
+            raise ValueError("Supply a reviewed case name and full commit for the selected task")
+        case = cases[key]
+        repo = case["product"]
+        if repo not in revisions or repo in used:
+            raise ValueError("Unknown or duplicate project")
+        used.add(repo)
+        entry = json.loads(subprocess.check_output(
+            ["gh", "api", f"repos/resana-ai/{repo}/commits/{sha}"], timeout=45,
+        ))
+        if entry["sha"] != sha or [p["sha"] for p in entry["parents"]] != [revisions[repo]]:
+            raise ValueError("Rebase the reviewed files on the current main revision")
+        files = {f["filename"] for f in entry["files"]}
+        if (not files.intersection(case["source"]) or not files.intersection(case["tests"])
+                or not files <= set(case["source"] + case["tests"])
+                or any(f["status"] not in {"added", "modified"} for f in entry["files"])):
+            raise ValueError("The preview contains unreviewed changes")
+        revisions[repo] = sha
+
+
 def intake_revision(pairs, base):
     if not pairs:
         return base
@@ -188,7 +220,11 @@ def main():
     task = os.environ["TASK"]
     pairs = os.environ.get("RELEASES", "").split()
     previews = os.environ.get("PREVIEWS", "").split()
-    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark", "public", "inference"}:
+    budget = os.environ.get("LIGHTHOUSE") == "true"
+    if budget and task != "hire-nav":
+        raise ValueError("Select hire-nav for Niroo Lighthouse measurements")
+    if previews and task not in {"screens", "guides", "journeys", "intake", "benchmark", "public",
+                                 "inference", "hire-nav", "applicant-nav", "career-model"}:
         raise ValueError("This task does not accept previews")
     if task != "packages" and pairs:
         raise ValueError("Release tags only apply to the packages task")
@@ -239,13 +275,18 @@ def main():
             }[task]
             (JOB / folder).mkdir()
             extra = {
+                "hire-nav": ("web_budget.py",),
                 "applicant-nav": ("seed.py",),
                 "guest-nav": ("assessment.py", "conductor.py", "interview.py"),
             }
             for name in ("exercise.py", views, "launch.py", "receipt.py", "run.sh", *extra.get(task, ())):
                 shutil.copyfile(SOURCE / folder / name, JOB / folder / name)
+            if budget:
+                (JOB / folder / "lighthouse").touch(exist_ok=False)
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        if previews:
+            workflow_revisions(task, previews, revisions)
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
     elif task in {"registry", "inference"}:
@@ -284,10 +325,11 @@ def main():
             if (path.is_file() and not path.is_symlink()
                     and re.fullmatch(r"(?:[a-z_]+[.]py|run[.]sh)", path.name)):
                 shutil.copyfile(path, JOB / "career" / path.name)
-        # Only the public main of each application. No unreviewed previews.
         products = ("resana-core", "jaryan", "masir", "jooya")
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
+        if previews:
+            workflow_revisions(task, previews, revisions)
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
     elif task == "packages":

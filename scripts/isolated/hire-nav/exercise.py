@@ -1,16 +1,20 @@
 """Collected by Core's integration suite with its local signup and mail fixtures."""
 
+import ast
 import asyncio
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import re
 import secrets
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
 import pytest
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from harness import ROOT, authorize, new_org, sign_up
 from resana_core.registry import expand, load_file
@@ -24,6 +28,7 @@ API = "http://127.0.0.1:25585"
 ADDRESSES = {"NIROO_PUBLIC_URL": WEB, "NIROO_API_URL": API, "NIROO_CHAT_URL": "http://127.0.0.1:25586"}
 SOURCE = ROOT / "deploy/products/niroo.yaml"
 REQUEST = "I need a cashier for my shop in Karaj"
+LIGHTHOUSE = Path("/work/job/hire-nav/lighthouse").is_file()
 
 
 @pytest.fixture(scope="session")
@@ -157,6 +162,140 @@ async def snapshot(client, path):
     return project.headers["ETag"], detail, page
 
 
+async def preverified_business(core, owner, org, business):
+    """One fixture precondition before intake. No account or submitted record is edited."""
+    url = make_url(core.rt.settings.database_url)
+    assert core.rt.settings.env == "test" and owner.email.endswith("@resana.test")
+    assert (url.host, url.port, url.database) == ("127.0.0.1", 25580, "career_core")
+    assert business["resana_org_id"] == org and business["verified_phone"] is False
+    db = create_async_engine(url.set(database="career_niroo"))
+    try:
+        async with db.begin() as conn:
+            tenant = business["id"]
+            await conn.execute(text("SELECT set_config('app.tenant_id', :tenant, true)"),
+                               {"tenant": tenant})
+            result = await conn.execute(text("""
+                UPDATE niroo_api.businesses SET verified_phone = TRUE
+                WHERE current_database() = 'career_niroo'
+                  AND id = :tenant AND tenant_id = :tenant AND resana_org_id = :org
+                  AND owner_user_id = :owner AND NOT verified_phone
+                  AND NOT EXISTS (
+                    SELECT 1 FROM niroo_api.hire_projects WHERE business_id = :tenant
+                  )
+                RETURNING id
+            """), {"tenant": tenant, "org": org, "owner": owner.user_id})
+            assert result.scalar_one() == tenant
+    finally:
+        await db.dispose()
+    receipt.update(phone_precondition="separate-synthetic-business-before-intake",
+                   phone_provider_tested=False)
+
+
+def intake_example():
+    # Share the product's public synthetic fixture without importing test doubles.
+    fixture = ast.parse((REPO / "apps/api/tests/conftest.py").read_text())
+    values = {
+        node.targets[0].id: ast.literal_eval(node.value)
+        for node in fixture.body if isinstance(node, ast.Assign)
+        and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id in ("STORY", "INTAKE_ANSWERS")
+    }
+    return values["STORY"], values["INTAKE_ANSWERS"]
+
+
+async def publish(client, business):
+    receipt.update(phase="vacancy-intake")
+    story, answers = intake_example()
+    result = await create(client, "/v1/hires", text=story)
+    hire = result["hire_id"]
+    path = "/v1/hires/" + hire
+    turns = 0
+    while question := result["next_question"]:
+        assert turns < 8
+        response = await client.post(
+            path + "/intake", json={"answer": answers[question["id"]]},
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["hire_id"] == hire
+        turns += 1
+    approval = result["pending_action_id"]
+    assert turns and approval and result["state"] == "awaiting_publish_approval"
+    receipt.update(phase="vacancy-review", intake_answers=turns)
+    decision = "/v1/approvals/" + approval
+    response = await client.get(decision)
+    assert response.status_code == 200
+    card = response.json()
+    assert card["id"] == approval and card["hire_id"] == hire
+    assert card["action"] == "publish" and card["status"] == "pending" and card["can_decide"]
+    receipt.update(phase="vacancy-decision", linked_approval=bool(card["approval_request_id"]))
+    response = await client.post(
+        decision + "/decision", json={"decision": "approve"},
+        headers={"Idempotency-Key": str(uuid4())},
+    )
+    receipt.update(decision_http=response.status_code)
+    assert response.status_code == 200
+    outcome = response.json()
+    assert outcome["id"] == approval and outcome["status"] == "executed" and outcome["executed"]
+    receipt.update(phase="vacancy-readback")
+    response = await client.get(path)
+    assert response.status_code == 200
+    project = response.json()
+    assert project["id"] == hire and project["state"] == "collecting" and project["collecting"]
+    assert project["published_at"]
+    links = await client.get(path + "/links")
+    assert links.status_code == 200
+    code = next(item["code"] for item in links.json() if item["kind"] == "web")
+    assert re.fullmatch(r"[A-Za-z0-9_-]{3,40}", code)
+    receipt.update(phase="vacancy-public")
+    async with httpx.AsyncClient(trust_env=False, timeout=15) as public:
+        response = await public.get(f"{API}/v1/public/jobs/{code}")
+        assert response.status_code == 200
+        job = response.json()
+        assert job["open"] is True and job["code"] == code and job["published_at"]
+        assert job["facts"]["business_name"] == business["name"]
+        assert job["facts"]["role_title"] == project["role_title"]
+        assert job["title"] and job["body"]
+        page = await public.get(f"{WEB}/j/{code}")
+        assert page.status_code == 200 and business["name"] in page.text and "<h1" in page.text
+    receipt.update(vacancy_open=True)
+    return code
+
+
+async def vacancy(core, first_owner, first_org, first_business):
+    receipt.update(phase="vacancy-signup")
+    owner = await sign_up(
+        core, "Jamie Lake", client_id="niroo-web",
+        scope="openid profile email core.me:read core.orgs:write",
+    )
+    try:
+        assert owner.user_id != first_owner
+        org = await new_org(core, owner, "Maple Roastery", install=False)
+        assert org != first_org
+        receipt.update(phase="vacancy-consent")
+        owner.token = await authorize(
+            core, owner.browser, "niroo-web",
+            "openid profile email niroo.hires:read niroo.hires:write niroo.settings:write "
+            "niroo.approvals:write core.approvals:write",
+        )
+        async with httpx.AsyncClient(
+            base_url=API, headers=owner.auth(), trust_env=False, timeout=30,
+        ) as client:
+            receipt.update(phase="vacancy-business")
+            business = await create(client, "/v1/business", name="Maple Roastery", city="Shiraz",
+                                    industry="cafe_restaurant", area="Zand Street")
+            assert business["id"] != first_business
+            receipt.update(phase="vacancy-prerequisite")
+            await preverified_business(core, owner, org, business)
+            client.headers["X-Resana-Org"] = business["id"]
+            checked = await client.get("/v1/business")
+            assert checked.status_code == 200 and checked.json()["verified_phone"] is True
+            return await publish(client, business)
+    finally:
+        await owner.browser.aclose()
+
+
 @pytest.mark.anyio
 async def test_signed_niroo_navigation(core):
     async with product(core):
@@ -195,5 +334,14 @@ async def test_signed_niroo_navigation(core):
                 assert not core.rt.ai.router.configured
                 receipt.update(draft_unchanged=True, phase="views" if not passed else "teardown")
                 assert passed
+                if LIGHTHOUSE:
+                    from web_budget import measure
+                    code = await vacancy(core, owner.user_id, org, business["id"])
+                    await unchanged()
+                    await measure(WEB, code, runtime_env())
+                    assert not core.rt.ai.router.configured
+                    receipt.update(phase="isolation")
+                    await unchanged()
+                    receipt.update(original_draft_preserved=True, phase="teardown")
         finally:
             await owner.browser.aclose()
