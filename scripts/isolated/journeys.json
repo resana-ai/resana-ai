@@ -114,7 +114,8 @@
     ],
     "source": [
       "apps/api/src/kadr_api/services/reports.py"
-    ]
+    ],
+    "product": "kadr"
   },
   "tik": {
     "kind": "api",
@@ -1481,6 +1482,17 @@
       "services/jaryan-web/src/components/follow-up.tsx",
       "services/jaryan-web/src/i18n/messages/en.json",
       "services/jaryan-web/src/i18n/messages/fa.json"
+    ]
+  },
+  "masir-card": {
+    "product": "masir",
+    "kind": "api",
+    "tests": [
+      "masir-api/tests/integration/test_card_receipts.py",
+      "masir-api/tests/integration/test_review.py"
+    ],
+    "source": [
+      "masir-api/src/masir_api/services/card_service.py"
     ]
   }
 }

@@ -162,13 +162,13 @@ def intake_revision(pairs, base):
     if data["sha"] != target or [p["sha"] for p in data["parents"]] != [base]:
         raise ValueError("Rebase the intake candidate on the selected main commit")
     source = (
-        r"(?:apps/intake/src/kadr_intake/(?:image_resume|image_contacts|resume_fields|work_block|printed_years|printed_job|printed_rows|handler|ocr_scan)|"
+        r"(?:apps/intake/src/kadr_intake/(?:image_resume|image_contacts|resume_fields|work_block|printed_years|printed_job|printed_rows|ocr|handler|ocr_scan)|"
         r"apps/platform/src/kadr_platform/services/(?:documents|ocr_scan)|"
         r"apps/api/src/kadr_api/services/(?:candidates|duplicates)|"
         r"apps/api/src/kadr_api/api/internal|packages/py-common/src/kadr_common/ocr_scan|"
         r"apps/(?:intake|platform|api)/tests/(?:unit/|integration/)?test_[a-z_]+)[.]py"
     )
-    if not 1 <= len(data["files"]) <= 24 or any(
+    if not 1 <= len(data["files"]) <= 25 or any(
         item["status"] not in {"modified", "added"} or not re.fullmatch(source, item["filename"])
         for item in data["files"]
     ):
