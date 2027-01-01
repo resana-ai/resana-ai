@@ -6,9 +6,14 @@ on:
       task:
         description: Verification to run in a fresh OpenSandbox
         type: choice
-        options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys, registry, career, public, hire-nav, shared-nav, talent-nav, hire-panels, shared-panels, team-nav, inference]
+        options: [runtime, packages, guides, screens, intake, theme, benchmark, journeys, registry, career, public, hire-nav, shared-nav, talent-nav, hire-panels, shared-panels, team-nav, inference, career-model, applicant-nav, guest-nav]
         default: runtime
         required: true
+      career_suite:
+        description: Product for the synthetic career-model trial
+        type: choice
+        options: [jaryan, masir, jooya, all]
+        default: jaryan
       inference_suite:
         description: Bilingual prompt set for the OpenSandbox CPU inference task
         type: choice
@@ -24,7 +29,7 @@ on:
         type: string
         required: false
       previews:
-        description: Space-separated repo=commit previews for guides, intake, development benchmarks or journeys. Use repo=main for published journeys and public pages.
+        description: Space-separated repo=commit previews for guides, intake, development benchmarks journeys or a Kadr inference preview. Use repo=main for published journeys and public pages.
         type: string
         required: false
       releases:
@@ -63,6 +68,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEWS: ${{ inputs.previews }}
+          CAREER_SUITE: ${{ inputs.career_suite }}
           INFERENCE_SUITE: ${{ inputs.inference_suite }}
           SAMPLE: ${{ inputs.sample }}
           CANDIDATE: ${{ inputs.candidate }}

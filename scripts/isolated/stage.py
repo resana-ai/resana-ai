@@ -215,7 +215,7 @@ def main():
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
-    elif task in {"shared-nav", "hire-nav", "talent-nav", "hire-panels", "shared-panels", "team-nav"}:
+    elif task in {"shared-nav", "hire-nav", "talent-nav", "hire-panels", "shared-panels", "team-nav", "applicant-nav", "guest-nav"}:
         for name in ("guides.py", "theme.py", "refine.py"):
             shutil.copyfile(SOURCE / name, JOB / name)
         if task == "shared-nav":
@@ -232,10 +232,16 @@ def main():
                 "talent-nav": ("talent_nav", "talent_views.py", ("resana-core", "vitrin", "separ", "tajrobe")),
                 "hire-panels": ("hire_panels", "panel_views.py", ("resana-core", "kadr", "ahanroba", "pazir")),
                 "shared-panels": ("shared_panels", "panel_views.py", ("resana-core", "tavan", "sohbat", "shafaf")),
+                "guest-nav": ("guest_nav", "guest_views.py", ("resana-core", "tavan", "sohbat")),
+                "applicant-nav": ("applicant_nav", "applicant_views.py", ("resana-core", "pazir", "kadr")),
                 "team-nav": ("team_nav", "team_views.py", ("resana-core", "fori", "moaref")),
             }[task]
             (JOB / folder).mkdir()
-            for name in ("exercise.py", views, "launch.py", "receipt.py", "run.sh"):
+            extra = {
+                "applicant-nav": ("seed.py",),
+                "guest-nav": ("assessment.py", "conductor.py", "interview.py"),
+            }
+            for name in ("exercise.py", views, "launch.py", "receipt.py", "run.sh", *extra.get(task, ())):
                 shutil.copyfile(SOURCE / folder / name, JOB / folder / name)
         with ThreadPoolExecutor(max_workers=3) as pool:
             revisions = dict(zip(products, pool.map(pin, products), strict=True))
@@ -261,7 +267,15 @@ def main():
             preview(revisions, previews, prompts=True)
         (JOB / "revisions.json").write_text(json.dumps(revisions, indent=2))
         print(json.dumps(revisions, indent=2))
-    elif task == "career":
+    elif task in {"career", "career-model"}:
+        if task == "career-model":
+            suite = os.environ.get("CAREER_SUITE") or "jaryan"
+            if suite not in {"jooya", "jaryan", "masir", "all"}:
+                raise ValueError("Unknown career product")
+            (JOB / "career-model-suite").write_text(suite)
+            for name in ("inference.py", "registry.py", "registry_exports.py", "journeys.py",
+                         "career_model.py", "model_cases.py", "model_turn.py"):
+                shutil.copyfile(SOURCE / name, JOB / name)
         for name in ("guides.py", "refine.py", "theme.py", "career.py"):
             shutil.copyfile(SOURCE / name, JOB / name)
         (JOB / "career").mkdir()
