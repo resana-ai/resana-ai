@@ -2190,5 +2190,19 @@
       "apps/api/src/fori_api/services/apply.py",
       "apps/api/src/fori_api/services/portal.py"
     ]
+  },
+  "kadr-namesakes": {
+    "product": "kadr",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_identity_evidence.py",
+      "apps/api/tests/unit/test_identity_contacts.py",
+      "apps/api/tests/integration/test_namesake_review.py",
+      "apps/api/tests/unit/test_duplicate_evidence.py"
+    ],
+    "source": [
+      "apps/api/src/kadr_api/services/candidates.py",
+      "apps/api/src/kadr_api/api/internal.py"
+    ]
   }
 }
