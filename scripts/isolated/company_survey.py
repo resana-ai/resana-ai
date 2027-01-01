@@ -230,6 +230,9 @@ def _count(stats, probe, saved, expected, canonical):
         verdicts.append(outcome)
         if previous and predicted != previous:
             observed = saved.value[0].get(key, "")
+            from difflib import SequenceMatcher
+            ratio = SequenceMatcher(None, previous, predicted).ratio()
+            stats["conflict"][f"{key} {old} -> {outcome} printable {bool(job._word(observed))} overlap {int(ratio*5)}"] += 1
             winner = _advantage(tile, value, observed) if isinstance(observed, str) else "unmeasured"
             stats["conflict"][f"{key} {old} -> {outcome} {support} ink {winner}"] += 1
     pair = "/".join(verdicts)
@@ -238,11 +241,103 @@ def _count(stats, probe, saved, expected, canonical):
     stats["pairs"][f"{before} / {pair} / {strength} / {gate} / period {calendar}"] += 1
 
 
+def _gap(gray, page, reference, stats):
+    """Categorize a missing history without exposing any value in the report."""
+    import re
+
+    observed = years.printed_period(gray)
+    if not observed:
+        _masks(gray, reference, stats)
+        return
+    band, dates = observed
+    lines = job._lines(page)
+    crops = rows.above_period(gray, band)
+    if len(crops) < 2:
+        return
+    scope = job._scope(page)
+    anchored = any(job._heading(s) in job._HISTORY_KEYS or job._labeled(s, job._PERIODS) for s in lines)
+    source = job._frame(lines) or {}
+    if not scope:
+        labels = [key for key in job._FIELDS if key in source]
+        stats["scope " + "+".join(labels or ["none"]) + " heading " + str(anchored)] += 1
+    if not job._consistent(lines, dates):
+        other = any(job._period(job._labeled(s, job._PERIODS) or s) for s in lines)
+        labeled = [job._labeled(s, job._PERIODS) for s in lines if job._labeled(s, job._PERIODS)]
+        width = len(re.findall(r"\d", labeled[0])) if len(labeled) == 1 else 0
+        damaged = job._damaged_period(lines, dates)
+        enough = years.printed_period(gray, corroborate=True) is not None
+        stats[f"date digits {min(10,width)} period {bool(other)} damaged {damaged} third {enough} scope {bool(scope)}"] += 1
+    if scope and not anchored:
+        known = rows.context_crops(gray, band, crops)
+        readings = read_cells(known) if known else []
+        marks = sum(bool(job._heading(s) in job._HISTORY_KEYS) for r in readings[4:] for s in job._lines(r))
+        tagged = sum(bool(job._labeled(s, job._PERIODS)) for r in readings[:4] for s in job._lines(r))
+        match = sum(job._period(job._labeled(s, job._PERIODS) or s.partition(":")[2].strip() or s)==dates for r in readings[:4] for s in job._lines(r))
+        stats[f"anchor headings {marks} labels {tagged} ranges {match}"] += 1
+    for row in crops[-2:]:
+        pair = rows.split_rtl(row)
+        if not pair:
+            continue
+        scores = []
+        for key, options in job._FIELDS.items():
+            for name in options:
+                if name.isascii():
+                    continue
+                fit = rows.lettering(pair[0], name, label=True)
+                if fit is not None:
+                    scores.append((fit,key))
+        best, key = min(scores, default=(1,"none"))
+        competing = min((f for f,k in scores if k!=key), default=1)
+        stats[f"ink {key} bucket {int(best * 20)} competing {competing < best + 0.05}"] += 1
+
+
+def _masks(gray, reference, stats):
+    """Measure alternate segmentation only after intake. Never write to the application."""
+    from PIL import ImageFilter, ImageOps
+    from kadr_intake.image_contacts import _runs
+    outcome = tuple(reference[2:])
+    for mode in ("split", "soften", "unsharp", "autocontrast", "smaller"):
+        counter = Counter()
+        if mode == "split":
+            work = gray
+        elif mode == "soften":
+            work = gray.filter(ImageFilter.GaussianBlur(0.65))
+        elif mode == "unsharp":
+            work = gray.filter(ImageFilter.UnsharpMask(1.5,130,4))
+        elif mode == "smaller":
+            work = gray.resize((round(gray.width*.8),round(gray.height*.8)), Image.Resampling.LANCZOS)
+        else:
+            work = ImageOps.autocontrast(gray,cutoff=(1,1))
+        for cutoff in (120,155,100,180,138,168,90,195):
+            mask = work.point(lambda level: 255 if level < cutoff else 0)
+            for top,bottom in list(_runs(mask.getprojection()[1],max(3,mask.height//245)))[:40]:
+                if not 10 <= bottom-top <= 115:
+                    continue
+                row = mask.crop((0,top,mask.width,bottom))
+                ranges = [(0,mask.width)]
+                if mode == "split":
+                    ranges = list(_runs(row.getprojection()[0], max(30, round((bottom-top)*1.45))))
+                    if not 2 <= len(ranges) <= 5:
+                        continue
+                for start,end in ranges:
+                    if end-start < 60:
+                        continue
+                    crop = row.crop((start,0,end,row.height))
+                    for left,right,tiles,height in years._intervals(crop):
+                        for dates in years._years(tiles,height):
+                            counter[dates] += 1
+            if len(counter) == 1 and max(counter.values()) >= 2:
+                break
+        exact = 0 if not counter else min(2, counter[outcome])
+        stats[f"resegment {mode} correct {exact} conflicting {len(counter) > int(outcome in counter)}"] += 1
+
+
 def report(inputs, parsed, labels, canonical):
     if Path("/work/job/sample").read_text().strip() != "development":
         raise ValueError("Development comparisons only")
     started = monotonic()
     stats = {group: Counter() for group in ("coverage", "rows", "terms", "conflict", "pairs")}
+    later = []
     count = 0
     for path, item in parsed.items():
         if not path.endswith(".jpg") or not hasattr(item, "document"):
@@ -263,6 +358,17 @@ def report(inputs, parsed, labels, canonical):
         probe = _probe(gray, doc.pages[0])
         saved = fields.resume_fields(doc).get("experience")
         _count(stats, probe, saved, labels[path]["work"], canonical)
+        if not saved:
+            later.append((path, doc.pages[0]))
+    gap_start = monotonic()
+    stats["gaps"] = Counter()
+    for path, text in later:
+        if monotonic()-gap_start >= 105:
+            stats["gaps"]["budget"] += 1
+            break
+        with Image.open(BytesIO(inputs[path]), formats=["JPEG"]) as scan:
+            gray = aligned_scan(scan) or scan.convert("L")
+        _gap(gray,text,labels[path]["work"][0],stats["gaps"])
     return {
         "scans": count, "elapsed_ms": round((monotonic() - started) * 1000),
         **{k: dict(v.most_common()) for k, v in stats.items()},
