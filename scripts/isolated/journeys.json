@@ -1319,5 +1319,19 @@
       "apps/api/src/niroo_api/services/hires.py",
       "apps/api/src/niroo_api/services/views.py"
     ]
+  },
+  "shafaf-drafts": {
+    "product": "shafaf",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/forms/pay-month.test.tsx",
+      "apps/web/src/components/forms/salary-wizard.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/components/forms/pay-parts.tsx",
+      "apps/web/src/components/forms/salary-wizard.tsx"
+    ],
+    "prettier": true
   }
 }
