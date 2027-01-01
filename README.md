@@ -148,4 +148,4 @@ Choose a version in the [package directory](PACKAGES.md). Each entry pairs a Hel
 > [!CAUTION]
 > Verify the signed chart, image digests and checksums against the reviewed commit before rollout. Run a staging workflow with synthetic accounts before connecting a real hiring inbox.
 
-[Release verification](https://github.com/resana-ai/resana-core/blob/main/docs/releases.md) · [Download the offline manuals](https://raw.githubusercontent.com/resana-ai/resana-core/main/docs/Resana-guides.zip) · [Browse all products](https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/products.md)
+[Verify a change in OpenSandbox](VERIFY.md) · [Release verification](https://github.com/resana-ai/resana-core/blob/main/docs/releases.md) · [Download the offline manuals](https://raw.githubusercontent.com/resana-ai/resana-core/main/docs/Resana-guides.zip) · [Browse all products](https://github.com/resana-ai/resana-core/blob/main/docs/guide/en/products.md)
