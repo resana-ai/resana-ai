@@ -1977,5 +1977,39 @@
       "packages/ui/src/iso/engine.ts"
     ],
     "checkEngine": true
+  },
+  "ahanroba-return": {
+    "product": "ahanroba",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/features/inbox/return-review.test.tsx",
+      "apps/web/src/features/inbox/inbox-page.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/features/inbox/inbox-page.tsx",
+      "apps/web/src/messages/en/inbox.json",
+      "apps/web/src/messages/fa/inbox.json",
+      "apps/web/src/lib/api/schema.d.ts"
+    ],
+    "prettier": true
+  },
+  "vaght-preview": {
+    "product": "vaght",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/app/event-types/[id]/page.test.tsx",
+      "apps/web/src/lib/public-preview.test.ts"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/app/page.tsx",
+      "apps/web/src/app/[locale]/app/event-types/[id]/page.tsx",
+      "apps/web/src/lib/public-preview.ts"
+    ],
+    "prettier": true,
+    "newComponentTests": [
+      "apps/web/src/lib/public-preview.test.ts"
+    ]
   }
 }
