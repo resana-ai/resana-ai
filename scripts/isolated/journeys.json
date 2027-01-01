@@ -2506,5 +2506,18 @@
     ],
     "browser": true,
     "bundleScenes": true
+  },
+  "kadr-pdf-contact": {
+    "product": "kadr",
+    "kind": "api",
+    "tests": [
+      "apps/platform/tests/unit/test_pdf_phone_evidence.py",
+      "apps/api/tests/integration/test_pdf_phone_delivery.py",
+      "apps/platform/tests/unit/test_document_mobiles.py",
+      "apps/api/tests/integration/test_contact_review.py"
+    ],
+    "source": [
+      "apps/platform/src/kadr_platform/services/documents.py"
+    ]
   }
 }
