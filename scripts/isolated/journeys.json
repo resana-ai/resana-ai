@@ -1694,5 +1694,18 @@
     "source": [
       "services/jaryan-web/src/components/job-card.tsx"
     ]
+  },
+  "pazir-offer": {
+    "product": "pazir",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/local/test_new_hire_offer_chain.py",
+      "apps/api/tests/local/test_portal_consent_chain.py",
+      "apps/api/tests/local/test_template_review_chain.py",
+      "apps/api/tests/local/test_http_receipts.py"
+    ],
+    "source": [
+      "apps/api/src/pazira_api/api/v1/_shared.py"
+    ]
   }
 }
