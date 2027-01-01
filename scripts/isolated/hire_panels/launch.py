@@ -78,8 +78,12 @@ def build(slug, managers):
     invoke("node", "node_modules/next/dist/bin/next", "build", "--webpack", directory=app)
     server = app / ".next/standalone/apps/web"
     assert (server / "server.js").is_file()
-    for path in ("public", ".next/static"):
-        shutil.copytree(app / path, server / path, dirs_exist_ok=True)
+    if slug in {"kadr", "ahanroba"}:
+        # The product preview copies its own assets before starting Next.
+        assert (repo / "scripts/preview-web.mjs").is_file()
+    else:
+        for path in ("public", ".next/static"):
+            shutil.copytree(app / path, server / path, dirs_exist_ok=True)
 
 
 def exercise(slug, urls):

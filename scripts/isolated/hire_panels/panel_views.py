@@ -79,8 +79,16 @@ class Panel:
         self.heading = page.locator("main h1:visible")
         self.header = page.locator("header.workspace-top:visible" if slug == "kadr"
                                    else "header.workspace-bar:visible")
-        self.trigger = self.header.locator("#kadr-nav-trigger" if slug == "kadr" else
-                                           'button[aria-haspopup="dialog"][data-state]:visible')
+        if slug == "ahanroba":
+            # Both the drawer and the notification popover are Radix dialog triggers.
+            phrases = Path("/work/src/ahanroba/apps/web/src/messages") / lang / "core.json"
+            label = json.loads(phrases.read_bytes())["shell"]["openMenu"]
+            self.trigger = self.header.get_by_role("button", name=label, exact=True).and_(
+                self.header.locator('button[aria-haspopup="dialog"][data-state]:visible')
+            )
+        else:
+            self.trigger = self.header.locator("#kadr-nav-trigger" if slug == "kadr" else
+                                               'button[aria-haspopup="dialog"][data-state]:visible')
         self.rail = (page.get_by_role("dialog").filter(has=page.get_by_role("searchbox"))
                      if self.touch else page.locator("aside#kadr-nav:visible" if slug == "kadr"
                                                      else "aside#workspace-nav:visible"))
@@ -312,7 +320,7 @@ async def visit(browser, slug, core, owner, web, auth, rows, unchanged, lang, wi
     touch = width == 375
     view = {
         "key": f"{lang}-{width}", "touch": touch, "passed": False, "verified": [],
-        "blocked": 0, "page_errors": 0, "http_errors": 0, "redirects": 0,
+        "blocked": 0, "page_errors": 0, "http_errors": 0, "redirects": 0, "other_redirects": 0,
     }
     receipt.checkpoint(slug, view)
     context = await browser.new_context(
@@ -346,9 +354,12 @@ async def visit(browser, slug, core, owner, web, auth, rows, unchanged, lang, wi
             view["http_errors"] += 1
             view["last_status"] = response.status
         step = steps.get((origin(req.url), urlsplit(req.url).path))
-        if step and req.is_navigation_request() and 300 <= response.status < 400:
-            redirects.append(step)
-            view["redirects"] = len(redirects)
+        if req.is_navigation_request() and response.status in (301, 302, 303, 307, 308):
+            if step:
+                redirects.append(step)
+                view["redirects"] = len(redirects)
+            else:
+                view["other_redirects"] += 1
 
     def page_error(_error):
         view["page_errors"] += 1
@@ -388,6 +399,8 @@ async def visit(browser, slug, core, owner, web, auth, rows, unchanged, lang, wi
         view["stopped_at"] = receipt.STEPS[len(view["verified"])]
         view["reason"] = (
             "timeout" if isinstance(exc, PlaywrightTimeout)
+            else "redirect-loop" if "ERR_TOO_MANY_REDIRECTS" in str(exc)
+            else "navigation-network-error" if "net::ERR_" in str(exc)
             else "ambiguous-control" if "strict mode violation" in str(exc)
             else "assertion" if isinstance(exc, AssertionError)
             else "view-error"

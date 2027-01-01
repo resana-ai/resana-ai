@@ -70,9 +70,10 @@ def build(product, manager):
     receipt.update(product, "install")
     invoke("node", manager, "--filter", selector, "install", "--frozen-lockfile",
            "--ignore-scripts", "--prefer-offline", directory=repo)
-    receipt.update(product, "assets")
     if product == "tavan":
+        receipt.update(product, "message-check")
         invoke("node", "scripts/messages.mjs", "--check", directory=app)
+    receipt.update(product, "brand-assets")
     invoke("node", "scripts/brand-assets.mjs", directory=app)
     receipt.update(product, "build")
     invoke("node", "node_modules/next/dist/bin/next", "build", "--webpack", directory=app)
@@ -132,7 +133,8 @@ def main():
             except Exception as exc:
                 row = json.loads(receipt.OUT.read_bytes())["products"][product]
                 reason = "timeout" if isinstance(exc, (sp.TimeoutExpired, TimeoutError)) else "setup-or-process"
-                receipt.update(product, row["phase"], error=reason)
+                extra = {"exit_code": exc.returncode} if isinstance(exc, sp.CalledProcessError) else {}
+                receipt.update(product, row["phase"], error=reason, **extra)
             row = json.loads(receipt.OUT.read_bytes())["products"][product]
             print(product, row["phase"], flush=True)
     finally:

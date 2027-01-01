@@ -180,9 +180,13 @@ async def product(core):
         "--host", "127.0.0.1", "--port", "25585", "--no-access-log",
     ) as api:
         await ready(api, API + "/readyz", 200)
-        receipt.update(SLUG, "web")
         standalone = REPO / "apps/web/.next/standalone/apps/web"
-        async with process(standalone, web, "node", "server.js") as server:
+        # These previews bind localhost with IPv4 first. A numeric listener
+        # makes the default-locale rewrite look external to standalone Next.
+        preview = SLUG in {"kadr", "ahanroba"}
+        launcher = REPO / "scripts/preview-web.mjs" if preview else standalone / "server.js"
+        receipt.update(SLUG, "web", launcher=launcher.name)
+        async with process(standalone, web, "node", launcher) as server:
             await ready(server, WEB + AUTH + "/login", 307)
             yield
 

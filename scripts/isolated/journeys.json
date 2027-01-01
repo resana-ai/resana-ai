@@ -1791,5 +1791,17 @@
       "apps/web/src/components/filter-bar.tsx"
     ],
     "prettier": true
+  },
+  "tavan-catalog": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/i18n/messages.test.ts"
+    ],
+    "source": [
+      "apps/web/src/i18n/source/assessments.mjs"
+    ],
+    "prettier": true
   }
 }

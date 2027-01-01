@@ -91,24 +91,38 @@ async def destination(page, url, lang, title):
     return main
 
 
-async def header_checks(page, header, product, mobile, path):
+async def header_checks(page, header, product, mobile, path, labels, view):
     await expect(header.locator(".feature-menu-trigger:visible")).to_have_count(1)
-    if product == "shafaf" and not mobile:
-        await expect(header.locator(f'a[href="{path}"]:visible')).to_be_visible()
-        await expect(header.locator('form[action="/api/auth/logout"] button:visible')).to_be_visible()
+    if product == "shafaf":
+        # The narrow account header hides the visible wordmark. Its home link
+        # still needs to identify this product when the icon is decorative.
+        view["header_probe"] = "home"
+        home = header.locator('a:is([href="/"], [href="/en"], [href="/en/"]):visible')
+        await expect(home).to_have_count(1)
+        await expect(home).to_have_accessible_name(re.compile(re.escape(labels["meta"]["name"])))
+        if not mobile:
+            view["header_probe"] = "inline-account"
+            await expect(header.locator(f'a[href="{path}"]:visible')).to_be_visible()
+            await expect(header.locator('form[action="/api/auth/logout"] button:visible')).to_be_visible()
+    view["header_probe"] = "menu-count"
     triggers = header.locator('button[aria-haspopup="menu"]:visible')
     await expect(triggers).to_have_count(receipt.menu_count(product, mobile))
+    view["header_probe"] = "controls"
     controls = header.locator('button:visible, a[href]:not([href="#main"]):visible')
     assert await controls.count() >= 5
-    for item in await controls.all():
+    for index, item in enumerate(await controls.all(), start=1):
+        view["header_control"] = index
         await target(item, 24 if mobile else 1)
+    del view["header_control"]
     if product != "shafaf" and not mobile:
+        view["header_probe"] = "rail-toggle"
         toggle = header.locator('button[aria-controls="workspace-rail"]')
         for expanded in (False, True):
             await press(page, toggle, False)
             await expect(toggle).to_be_focused()
             await expect(toggle).to_have_attribute("aria-expanded", str(expanded).lower())
             await expect(page.locator("#workspace-rail")).to_be_visible(visible=expanded)
+    del view["header_probe"]
     return triggers
 
 
@@ -473,7 +487,7 @@ async def visit(page, product, web, issuer, email, password, records, messages, 
     assert view["callbacks"] == view["signins"] == 1
     done("signin")
     header = page.locator("header.site-header:visible" if product == "shafaf" else "header.workspace-header:visible")
-    triggers = await header_checks(page, header, product, mobile, path)
+    triggers = await header_checks(page, header, product, mobile, path, labels, view)
     done("header")
     await menus(page, triggers, mobile, view)
     done("menus")
