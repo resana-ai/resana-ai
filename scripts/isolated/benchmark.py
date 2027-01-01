@@ -552,17 +552,23 @@ def check(split, revision):
     )
     report["generation_seconds"] = round(time.monotonic() - started, 2)
     save(report, "harness")
-    # Load the two public fixture modules as plugins. The checkout itself stays unmodified.
+    # Discover the same fixtures and AnyIO backend as Kadr's integration suite.
+    # Add only a transient collection entry to this disposable checkout.
+    entry = TREE / "apps/api/tests/integration/test_public_benchmark.py"
+    with entry.open("x") as wrapper:
+        wrapper.write("from benchmark import pytestmark, test_public_intake\n")
     started = time.monotonic()
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "--tb=short", "--junitxml", BASE / "harness.xml", "-c", "pyproject.toml",
-         "--noconftest", "-p", "apps.api.tests.conftest", "-p", "apps.api.tests.integration.conftest",
-         Path(__file__).resolve()],
-        env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [
-            guides.JOB, TREE, TREE / "apps/api/tests/integration",
-        ]))},
-        cwd=TREE, timeout=1500, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "--tb=short", "--junitxml", BASE / "harness.xml",
+             "-c", "pyproject.toml", entry],
+            env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, [
+                guides.JOB, TREE, TREE / "apps/api/tests/integration",
+            ]))},
+            cwd=TREE, timeout=1500, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    finally:
+        entry.unlink()
     report = json.loads(OUT.read_bytes())
     report["harness_seconds"] = round(time.monotonic() - started, 2)
     report["harness_exit"] = result.returncode
@@ -573,9 +579,17 @@ def check(split, revision):
         # Do not export request data, tracebacks, environment or generated records.
         for tag in ("failure", "error", "skipped"):
             for problem in tree.iter(tag):
-                lines = problem.text or ""
+                lines = (problem.text or "") + "\n" + problem.get("message", "")
                 report["harness_problem"] = {
                     "kind": tag,
+                    "causes": [phrase for phrase in (
+                        "fixture", "ScopeMismatch", "async generator", "timeout", "timed out",
+                        "No module named", "TaskGroup", "closed", "already running",
+                        "different loop", "concurrently", "Permission denied", "unhandled",
+                        "Missing", "not found", "could not connect", "not installed",
+                        "Trio", "asyncio", "Connection refused", "already exists", "cancelled",
+                        "async def functions are not natively supported",
+                    ) if phrase.lower() in lines.lower()],
                     "locations": re.findall(r"([a-zA-Z_][a-zA-Z_0-9]*[.]py:[0-9]+)", lines)[-6:],
                     "classes": sorted(set(re.findall(r"\b[A-Z][a-zA-Z]*(?:Exception|Error)\b", lines)))[:4],
                 }
