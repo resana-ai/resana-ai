@@ -1271,5 +1271,53 @@
     "source": [
       "apps/api/src/tavan_api/api/v1/badges.py"
     ]
+  },
+  "masir-draft": {
+    "product": "masir",
+    "kind": "web",
+    "web": "masir-web",
+    "tests": [
+      "masir-web/src/components/resource-draft.test.tsx",
+      "masir-web/src/components/review.test.tsx",
+      "masir-web/src/components/forms.test.tsx",
+      "masir-web/src/components/action-form.test.tsx",
+      "masir-web/src/components/group-code.test.tsx"
+    ],
+    "source": [
+      "masir-web/src/components/action-form.tsx",
+      "masir-web/src/components/card-maker.tsx",
+      "masir-web/src/components/library-add.tsx",
+      "masir-web/src/i18n/messages/en.json",
+      "masir-web/src/i18n/messages/fa.json"
+    ]
+  },
+  "tavan-plan": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/org/assessments/assessment-workflows.test.tsx",
+      "apps/web/src/app/[locale]/(app)/org/assessments/plan/planner.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/org/assessments/new/builder-form.tsx",
+      "apps/web/src/app/[locale]/(app)/org/assessments/plan/planner.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "niroo-merge": {
+    "product": "niroo",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_partial_hire_edits.py",
+      "apps/api/tests/integration/test_hire_flow.py",
+      "apps/api/tests/integration/test_hire_lifecycle.py"
+    ],
+    "source": [
+      "apps/api/src/niroo_api/services/hires.py",
+      "apps/api/src/niroo_api/services/views.py"
+    ]
   }
 }
