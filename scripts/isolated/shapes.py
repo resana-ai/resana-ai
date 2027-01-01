@@ -1,9 +1,13 @@
 """Describe contact and work layout problems in the public synthetic development split only."""
 
+import io
 import re
+import subprocess
+import time
 import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
+from importlib.util import find_spec
 
 
 def shape(line):
@@ -50,8 +54,6 @@ def scan_work(totals, document, expected, canonical):
     outcome = "missing" if actual is None else "exact" if actual == expected else "wrong"
     source = "image" if "experience" in document.fields else "text"
     totals["work_outcome"][outcome + " " + source] += 1
-    from importlib.util import find_spec
-
     located = False
     if len(document.pages) == 1 and find_spec("kadr_intake.work_block"):
         from kadr_intake.work_block import locate_work_block
@@ -153,8 +155,101 @@ def pdf_work(totals, document, layout, expected, canonical):
                 totals["pdf_work_dates"][key + " " + shape(raw)] += 1
 
 
+def reread_work(totals, labels, inputs, prepared, canonical):
+    """Measure bounded alternative readings only after development receipts have been scored."""
+    from PIL import Image, ImageOps
+    from kadr_common.text import clean_fa
+    from kadr_intake import image_resume, resume_fields as reader
+
+    if not find_spec("kadr_intake.work_block") or not find_spec("kadr_common.ocr_scan"):
+        return
+    from kadr_common.ocr_scan import aligned_scan
+    from kadr_intake import work_block
+
+    def describe(tag, page, record, expected):
+        role, company, start, end = expected[0]
+        rows = [clean_fa(line) for line in page.splitlines() if line.strip()]
+        text = [canonical("name", line) or "" for line in rows]
+        seen = [key for key, value in zip(("role", "company", "start", "end"),
+                                           expected[0], strict=True)
+                if any(value in line for line in text)]
+        signature = " ".join(seen) if len(seen) < 4 else "complete"
+        totals["work_visible"][tag + " " + (signature or "none")] += 1
+        for field, value in (("role", role), ("company", company)):
+            line = next((row for row in text if value in row), None)
+            if line:
+                side = ("only" if line == value else "suffix" if line.endswith(value)
+                        else "prefix" if line.startswith(value) else "embedded")
+                marks = ("multiple" if line.count(":") > 1 else "colon" if ":" in line else "none")
+                totals["work_placement"][tag + " " + field + " " + side + " " + marks] += 1
+        spans = [reader._labeled(line, reader._PERIODS) for line in rows]
+        chunks = [re.findall(r"[0-9]+", canonical("name", span) or "") for span in spans if span]
+        if len(chunks) == 1 and len(chunks[0]) == 2:
+            pair = chunks[0]
+            state = ("match" if sorted(pair) == [start, end] else
+                     "mirrored" if sorted(word[::-1] for word in pair) == [start, end] else
+                     "full_conflict" if all(len(x) == 4 for x in pair) else "fragment")
+            totals["work_year_direction"][tag + " " + state] += 1
+        parsed = record.model_copy(update={"pages": [page], "fields": {}})
+        field = reader.resume_fields(parsed).get("experience")
+        work = canonical("work", getattr(field, "value", None))
+        result = "missing" if work is None else "exact" if work == expected else "wrong"
+        totals["work_reread"][tag + " " + result] += 1
+
+    started = time.monotonic()
+    deadline = started + 73
+    for path, item in prepared.items():
+        if not path.endswith(".jpg") or not hasattr(item, "document"):
+            continue
+        if time.monotonic() >= deadline:
+            totals["work_budget"]["cutoff"] += 1
+            break
+        doc = item.document
+        expected = labels[path]["work"]
+        if len(doc.pages) != 1 or len(expected) != 1:
+            continue
+        actual = reader.resume_fields(doc).get("experience")
+        if canonical("work", getattr(actual, "value", None)) == expected:
+            continue
+        totals["work_budget"]["scans"] += 1
+        page = doc.pages[0]
+        describe("original", page, doc, expected)
+        block = work_block.locate_work_block(page)
+        try:
+            with Image.open(io.BytesIO(inputs[path]), formats=["JPEG"]) as image:
+                if image.width * image.height > 10000000 or max(image.size) > 6000:
+                    continue
+                gray = aligned_scan(image) or image.convert("L")
+            frame = gray.point(lambda value: 255 if value < 120 else 0).getbbox()
+            crop = work_block._crop(gray, block) if block else None
+            if block:
+                totals["work_budget"]["crop" if crop is not None else "geometry_rejected"] += 1
+            if not frame:
+                continue
+            whole = ImageOps.expand(gray.crop(frame), border=16, fill=255)
+            for tag, region, mode in (("block6", crop, "6"), ("block11", crop, "11"),
+                                      ("full6", whole, "6"), ("full11", whole, "11")):
+                if time.monotonic() >= deadline:
+                    break
+                if region is None or region.width * region.height > 3600000:
+                    continue
+                pixels = io.BytesIO()
+                region.save(pixels, format="PNG", compress_level=1)
+                fresh = image_resume._read(pixels.getvalue(), mode)
+                describe(tag, fresh, doc, expected)
+                if block and region is crop:
+                    candidate = work_block._confirmed(fresh, block, "")
+                    matches = candidate and canonical("work", [candidate[1]]) == expected
+                    state = "exact" if matches else "wrong" if candidate else "rejected"
+                    totals["work_confirmation"][tag + " " + state] += 1
+        except (ValueError, OSError, subprocess.SubprocessError):
+            totals["work_budget"]["unreadable"] += 1
+    totals["work_budget"]["elapsed_ms"] = round((time.monotonic() - started) * 1000)
+
+
 def collect(labels, inputs, prepared, canonical):
     from kadr_platform.services import documents
+    import scan_contacts
 
     totals = {key: Counter() for key in (
         "email_errors", "pdf_reader_email", "pdf_reader_phone", "missed_pdf_phone_lines",
@@ -162,6 +257,8 @@ def collect(labels, inputs, prepared, canonical):
         "work_outcome", "work_errors", "work_unread", "work_years",
         "work_absent_labels", "work_date_layout", "work_anchor", "work_labels", "work_terms",
         "pdf_groups", "pdf_work", "pdf_work_text", "pdf_work_labels", "pdf_work_dates",
+        "work_visible", "work_placement", "work_reread", "work_confirmation",
+        "work_year_direction", "work_budget",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):
@@ -172,6 +269,7 @@ def collect(labels, inputs, prepared, canonical):
         correct = labels[path]
         if path.endswith(".jpg"):
             scan_work(totals, item.document, correct["work"], canonical)
+            scan_contacts.analyze(totals, item.document, inputs[path], correct, canonical)
             for field in ("email", "phone"):
                 key = "mobile" if field == "phone" else field
                 found = canonical(key, getattr(fields.get(field), "value", None))
@@ -211,4 +309,5 @@ def collect(labels, inputs, prepared, canonical):
                         matches = [tag for tag, value in forms if local in "".join(
                             str(unicodedata.decimal(c)) for c in value)]
                         totals["pdf_groups"][key + " " + order + " " + "+".join(matches)] += 1
+    reread_work(totals, labels, inputs, prepared, canonical)
     return {k: dict(v.most_common(None if k.startswith("work_") else 24)) for k, v in totals.items()}

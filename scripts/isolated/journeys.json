@@ -391,5 +391,57 @@
       "apps/web/src/components/employer/reply-version.test.tsx",
       "apps/web/src/components/employer/reply-box.test.tsx"
     ]
+  },
+  "ahanroba-worker": {
+    "product": "ahanroba",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_saved_alerts.py",
+      "apps/search/tests/test_saved_alert_job.py",
+      "apps/search/tests/test_saved_matches.py",
+      "apps/search/tests/test_filters.py"
+    ],
+    "source": [
+      "apps/api/src/ahanroba_api/internal/router.py",
+      "apps/api/src/ahanroba_api/internal/schemas.py",
+      "apps/api/src/ahanroba_api/services/search.py",
+      "apps/search/src/ahanroba_search/jobs/saved_search_alerts.py",
+      "apps/search/src/ahanroba_search/service.py"
+    ]
+  },
+  "kadr-composer": {
+    "product": "kadr",
+    "kind": "web",
+    "prettier": true,
+    "tests": [
+      "apps/web/test/messages-tab.test.tsx",
+      "apps/web/test/messages.test.ts"
+    ],
+    "source": [
+      "apps/web/src/components/application/messages-tab.tsx",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ]
+  },
+  "kadr-delivery": {
+    "product": "kadr",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_message_selection.py",
+      "apps/api/tests/integration/test_message_edges.py",
+      "apps/api/tests/integration/test_message_previews.py",
+      "apps/api/tests/integration/test_bulk_automation_stream.py",
+      "apps/api/tests/integration/test_interviews_offers_messages.py",
+      "apps/api/tests/integration/test_contact_review.py",
+      "apps/api/tests/integration/test_automations.py"
+    ],
+    "source": [
+      "apps/api/src/kadr_api/services/messaging.py",
+      "apps/api/src/kadr_api/services/applications.py",
+      "apps/api/src/kadr_api/services/automation.py",
+      "apps/api/src/kadr_api/services/inbox.py",
+      "apps/api/src/kadr_api/services/rediscovery.py",
+      "apps/api/src/kadr_api/api/v1/messages.py"
+    ]
   }
 }

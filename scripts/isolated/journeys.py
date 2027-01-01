@@ -187,7 +187,7 @@ def quality(src, case):
     if case.get("prettier"):
         steps.append(("format", src, ["node_modules/.bin/prettier", "--check", *frontend_paths(case.get("changed", paths))]))
     if case["kind"] == "api":
-        if case.get("product") == "niroo":
+        if case.get("product") in {"niroo", "ahanroba"}:
             # pytest uses importlib mode for namespace packages under apps/api.
             steps.append(("mypy", src, [".venv/bin/mypy", *case["source"]]))
             steps.append(("mypy-tests", src, [
@@ -200,6 +200,8 @@ def quality(src, case):
         env = None
         if label == "mypy" and case.get("product") == "resana-core":
             env = {**os.environ, "MYPYPATH": str(src / "tests/integration")}
+        if label == "mypy" and case.get("product") == "kadr":
+            env = {**os.environ, "MYPYPATH": str(src / "apps/api/tests/integration")}
         result = invoke(root, *command, env=env, check=False)
         checks[label] = result.returncode == 0
         if result.returncode:
