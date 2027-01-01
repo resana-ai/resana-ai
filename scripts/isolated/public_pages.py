@@ -1,5 +1,6 @@
 """Exercise the public Next.js site with a fresh visitor for each locale and device."""
 
+from http.client import HTTPConnection
 import re
 from urllib.parse import urljoin, urlsplit
 
@@ -335,12 +336,37 @@ def visit(context, origin, product, row, phone):
     require(counts["page_errors"] == 0, "page_error")
 
 
+def landing_routes(parsed, product, report):
+    """Compare public language routing on the two loopback browser origins."""
+    entry = ENTRY[product]
+    paths = [entry, "/en" + entry, "/fa" + entry, "/docs", "/fa/docs"]
+    samples = report["landing_routes"] = []
+    for host in ("127.0.0.1", "localhost"):
+        for path in paths:
+            connection = HTTPConnection(host, parsed.port, timeout=15)
+            try:
+                connection.request("GET", path, headers={"Accept": "text/html",
+                                   "Accept-Language": "fa" if path.startswith("/fa") else "en"})
+                response = connection.getresponse()
+                dest = urlsplit(response.getheader("Location", ""))
+                samples.append({
+                    "host": host, "path": path, "status": response.status,
+                    "to": dest.path if dest.path in paths else None,
+                    "same": dest.hostname == host and dest.path == path,
+                })
+                response.read()
+            finally:
+                connection.close()
+
+
 def exercise(browser, origin, product, report):
     """Run all four contexts. Never retain page text, exception details or request URLs."""
     origin = origin.rstrip("/")
     parsed = urlsplit(origin)
     require(parsed.hostname in {"localhost", "127.0.0.1", "::1"} and parsed.scheme in {"http", "https"}
             and not (parsed.path or parsed.query or parsed.fragment or parsed.username), "loopback_origin")
+    if product in ENTRY:
+        landing_routes(parsed, product, report)
     cases = report["public_pages"] = []
     for lang in ("en", "fa"):
         prefix = "" if lang == ("en" if product in ENGLISH else "fa") else "/" + lang

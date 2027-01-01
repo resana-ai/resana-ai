@@ -491,7 +491,8 @@
     "tests": [
       "tests/integration/test_guide_navigation.py",
       "tests/integration/test_isometric_layout.py",
-      "tests/integration/test_reference_browser.py"
+      "tests/integration/test_reference_browser.py",
+      "tests/integration/test_guided_sources.py"
     ],
     "source": [
       "src/resana_core/web/static/reference/manual.js",
@@ -1018,6 +1019,51 @@
       "apps/web/src/app/[locale]/(app)/org/assessments/[id]/invite/actions.ts",
       "apps/web/src/app/[locale]/(app)/org/assessments/new/actions.ts",
       "apps/web/src/app/[locale]/(app)/org/assessments/new/builder-form.tsx"
+    ],
+    "prettier": true
+  },
+  "separ-keypad": {
+    "product": "separ",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/terms-roundtrip.test.tsx",
+      "apps/web/src/lib/offer-inputs.test.ts"
+    ],
+    "source": [
+      "apps/web/src/components/terms-fields.tsx"
+    ]
+  },
+  "tavan-drafts": {
+    "product": "tavan",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/org/items/item-drafts.test.tsx",
+      "apps/web/src/app/[locale]/(app)/org/item-workflows.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/org/items/item-forms.tsx"
+    ],
+    "prettier": true
+  },
+  "ahanroba-dates": {
+    "product": "ahanroba",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/features/tehran-scheduling.test.tsx",
+      "apps/web/src/messages/messages.test.ts",
+      "apps/web/src/lib/format.test.tsx",
+      "apps/web/src/components/daily-actions.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/tehran-time.ts",
+      "apps/web/src/features/reports/reports-page.tsx",
+      "apps/web/src/features/talent/interaction.tsx",
+      "apps/web/src/features/tasks/tasks-page.tsx",
+      "apps/web/src/messages/en/core.json",
+      "apps/web/src/messages/fa/core.json"
     ],
     "prettier": true
   }
