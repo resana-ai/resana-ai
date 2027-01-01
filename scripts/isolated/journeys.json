@@ -2451,5 +2451,18 @@
       "apps/web/src/components/daily-actions.tsx"
     ],
     "prettier": true
+  },
+  "vaght-minute": {
+    "product": "vaght",
+    "kind": "api",
+    "source": [
+      "apps/api/src/vaght_api/ratelimit.py"
+    ],
+    "tests": [
+      "apps/api/tests/integration/test_agent_actions.py"
+    ],
+    "select": {
+      "apps/api/tests/integration/test_agent_actions.py": "test_the_tools_have_their_own_limit"
+    }
   }
 }
