@@ -226,7 +226,7 @@ async def check_records(main, path, records):
         await expect(row).to_have_text(title, use_inner_text=True)
 
 
-async def filter_list(page, main, base, product, records, phone, locale):
+async def filter_list(page, main, base, product, records, phone, view):
     # The browser location includes the origin. Only the row hrefs are relative.
     assert urlsplit(base).netloc and base == page.url
     path = urlsplit(base).path
@@ -236,7 +236,18 @@ async def filter_list(page, main, base, product, records, phone, locale):
         await field.tap()
     else:
         await tab_to(page, field)
-    needle = "بهار" if locale == "fa" else "Bridge"
+    needle = "Bridge"
+    if view["locale"] == "fa":
+        needle = "فروشگاه" if product == "fori" else "پژوهشگر"
+        if product == "moaref":
+            # Moaref intentionally accepts Persian and Finglish. بهار and the
+            # start of Bridge share the same consonants, so both roles match.
+            await field.fill("بهار")
+            await expect(page).to_have_url(base + "?" + urlencode({"q": "بهار"}))
+            await expect(main.locator("form[role=search]:visible")).to_have_attribute("aria-busy", "false")
+            await expect(field).to_have_value("بهار")
+            await check_records(main, path, records)
+            view["cross_script_matches"] = len(records)
     picked, = (key for key, title in records.items() if needle in title)
     await field.fill(needle)
     await expect(page).to_have_url(base + "?" + urlencode({"q": needle}))
@@ -517,7 +528,7 @@ async def visit(page, product, web, records, unchanged, view):
     await command(page, phone, label)
     assert page.url == base
     step("filter")
-    chosen = await filter_list(page, main, base, product, records, phone, lang)
+    chosen = await filter_list(page, main, base, product, records, phone, view)
     await expect(page).to_have_url(base)
     step("records")
     await open_record(page, main, base, product, chosen, records, phone, view)
@@ -541,7 +552,10 @@ async def visit(page, product, web, records, unchanged, view):
         labels = await moaref_inline(page, intro, phone, view)
         opener = intro.locator(".scene-expand")
     else:
-        opener = main.locator('button[aria-haspopup="dialog"]:has(svg.iso-scene)')
+        # The branch detail also has a PanelHeader. Next may retain its hidden
+        # launcher in the same main after returning to the directory.
+        opener = main.locator('button[aria-haspopup="dialog"]:has(svg.iso-scene):visible')
+    await expect(opener).to_have_count(1)
     await expect(opener).to_have_accessible_name(TEXT)
     await activate(page, opener, phone)
     dialog = page.locator("dialog[open]")
@@ -605,6 +619,8 @@ async def diagnostic_counts(page, path, records):
         "menu_triggers": await page.locator(MENUS).count(),
         "palette": await page.locator(".rcp-input:visible").count(),
         "pins": await page.locator("button[data-pin]:visible").count(),
+        "all_launchers": await main.locator('button[aria-haspopup="dialog"]:has(svg.iso-scene)').count(),
+        "visible_launchers": await main.locator('button[aria-haspopup="dialog"]:has(svg.iso-scene):visible').count(),
         "zoom": await page.locator("dialog[open]").count(),
         "articles": await page.locator("#list details[open] article:visible").count(),
     }

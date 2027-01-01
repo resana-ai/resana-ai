@@ -182,7 +182,7 @@ async def seed(owner, org):
                 records[str(branch["id"])] = name
         else:
             program = await create("programs", {"name": "Employee referrals"})
-            for title in ("Bridge design lead", "طراح بهار"):
+            for title in ("Bridge design lead", "پژوهشگر بهار"):
                 job = await create("jobs", {
                     "program_id": program["id"], "title": title, "department": "Design",
                     "city": "Tehran", "remote": True, "status": "draft",
