@@ -6,7 +6,7 @@ on:
       task:
         description: Verification to run in a fresh OpenSandbox
         type: choice
-        options: [runtime, packages, guides, screens]
+        options: [runtime, packages, guides, screens, intake]
         default: runtime
         required: true
       previews:
@@ -53,6 +53,7 @@ jobs:
           GIT_TERMINAL_PROMPT: "0"
         run: python scripts/isolated/stage.py
       - name: Run checks in a disposable sandbox
+        id: sandbox
         env:
           RUNNER_KIND: ${{ runner.environment }}
         run: bash scripts/isolated/launch.sh
@@ -64,3 +65,11 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      - name: Retain aggregate failure evidence
+        if: failure() && steps.sandbox.outcome == 'failure'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: incomplete-${{ inputs.task }}
+          path: ${{ runner.temp }}/incomplete.tar
+          if-no-files-found: ignore
+          retention-days: 3

@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_KIND:-}" == github-hosted ]]
-[[ "${TASK:-}" =~ ^(runtime|packages|guides|screens)$ ]]
+[[ "${TASK:-}" =~ ^(runtime|packages|guides|screens|intake)$ ]]
 root=${RUNNER_TEMP:?}
 server=$root/server/bin/opensandbox-server
 client=$root/client/bin/osb
@@ -53,8 +53,19 @@ osb command run -t 50m -o raw "$sandbox" --argv -- bash -eu -c '
   cd /work
   tar -xzf /tmp/input.tgz --no-same-owner
   rm /tmp/input.tgz
-  bash job/verify.sh "$1" "$2"
-  tar -C output -cf /tmp/result.tar .
+  status=0
+  bash job/verify.sh "$1" "$2" || status=$?
+  echo "$status" >/tmp/status
+  if [[ "$status" == 0 ]]; then
+    tar -C output -cf /tmp/result.tar .
+  else
+    mkdir /tmp/failed
+    cp /tmp/status /tmp/failed/status
+    for report in output/runtime.json output/"$1".json; do
+      if [[ -f "$report" && ! -L "$report" ]]; then cp "$report" /tmp/failed/; fi
+    done
+    tar -C /tmp/failed -cf /tmp/result.tar .
+  fi
   cd /tmp
   sha256sum result.tar > manifest
   split -b 25M -a 3 -d result.tar result-part-
@@ -72,5 +83,11 @@ done < <(tail -n +2 manifest)
 read -r digest filename <manifest
 [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == result.tar ]]
 printf '%s  result.tar\n' "$digest" | sha256sum --check
+osb file download "$sandbox" /tmp/status "$root/status"
+if [[ "$(cat "$root/status")" != 0 ]]; then
+  mv "$root/result.tar" "$root/incomplete.tar"
+  echo "OpenSandbox did not complete the $TASK checks" >&2
+  exit 1
+fi
 tar -tf "$root/result.tar" | grep -Fx ./runtime.json
 sha256sum "$root/result.tar"

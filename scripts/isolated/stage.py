@@ -127,6 +127,12 @@ def main():
     shutil.copyfile(ROOT / "scripts/products.json", JOB / "products.json")
     if task == "packages":
         packages(pairs)
+    elif task == "intake":
+        scripts(task)
+        shutil.copyfile(SOURCE / "guides.py", JOB / "guides.py")
+        revisions = {"kadr": pin("kadr")}
+        (JOB / "revisions.json").write_text(json.dumps(revisions))
+        print(json.dumps(revisions))
     elif task in {"guides", "screens"}:
         scripts("guides")
         if task == "screens":

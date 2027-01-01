@@ -18,7 +18,7 @@ print(json.dumps(receipt))
 PY
 case "$1" in
   runtime) exit 0 ;;
-  guides|screens|packages)
+  guides|screens|packages|intake)
     export DEBIAN_FRONTEND=noninteractive
     sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources
     echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80retry
@@ -35,6 +35,7 @@ case "$1" in
     install -m 755 job/cosign /usr/local/bin/cosign
     bash job/packages.sh
     ;;
+  intake) bash job/intake.sh ;;
   guides|screens)
     bash job/guides.sh
     if [[ "$1" == screens ]]; then bash job/screens.sh; fi
