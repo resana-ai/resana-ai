@@ -207,6 +207,10 @@ def quality(src, case):
             steps.append(("mypy-tests", src, [
                 ".venv/bin/mypy", "--explicit-package-bases", *case["tests"],
             ]))
+        elif case.get("product") == "resana-core" and "tests/unit/test_proofreading.py" in paths:
+            # Check production code and the new typed prompt tests. The original
+            # short-correction route tests use untyped fixtures outside mypy's package.
+            steps.append(("mypy", src, [".venv/bin/mypy", *case["source"], "tests/unit/test_proofreading.py"]))
         elif case.get("product") in {"masir", "vaght"}:
             # Use the repositories' complete strict source targets. Their older
             # fixture modules do not provide strict annotations.
@@ -265,6 +269,42 @@ def quality(src, case):
             src / "apps/web", "python", "scripts/check_messages.py", check=False,
         ).returncode == 0
     return checks
+
+
+INBOX_CONTRACTS = (
+    "contracts/openapi/ahanroba-api.json", "apps/web/src/lib/api/schema.d.ts",
+    "docs/agent-actions.md",
+)
+
+
+def inbox_contracts(src, case, row, pnpm):
+    if case["product"] != "ahanroba" or case["kind"] != "api" or case["generate"] != "inbox":
+        raise ValueError("Unexpected source for inbox contracts")
+    row["step"] = "contracts"
+    for name in (*INBOX_CONTRACTS, "deploy/resana/product.yaml"):
+        path = src / name
+        if path.resolve() != path or not path.is_file():
+            raise ValueError("Missing published reference file")
+    manifest = src / "deploy/resana/product.yaml"
+    original = guides.digest(manifest)
+    prior = {p: guides.digest(src / p) for p in INBOX_CONTRACTS}
+    invoke(src, ".venv/bin/python", "-m", "ahanroba_api", "openapi", INBOX_CONTRACTS[0])
+    invoke(src, ".venv/bin/python", "scripts/agent_actions.py")
+    if guides.digest(manifest) != original:
+        raise ValueError("Unexpected change to assistant tools")
+    row["step"] = "contract-types"
+    manager = json.loads((src / "package.json").read_bytes())["packageManager"]
+    version = manager.removeprefix("pnpm@")
+    if version not in pnpm:
+        pnpm[version] = theme.npm("pnpm", version) / theme.PNPM[version]
+    invoke(src, "node", pnpm[version], "--filter", "web...", "install",
+           "--ignore-scripts", "--frozen-lockfile", "--prefer-offline")
+    invoke(src, "node", pnpm[version], "--filter", "web", "api:types")
+    hashes = {p: guides.digest(src / p) for p in INBOX_CONTRACTS}
+    row["contracts"] = hashes
+    row["generated"] = {p: v for p, v in prior.items() if hashes[p] != v}
+    if row["generated"] and case["base"] == case["revision"]:
+        raise ValueError("Published contracts do not reproduce")
 
 
 def exercise(product, case, directory, row, pnpm):
@@ -376,6 +416,8 @@ def exercise(product, case, directory, row, pnpm):
         )
     row["step"] = "quality"
     row["checks"] = quality(src, case)
+    if case.get("generate"):
+        inbox_contracts(src, case, row, pnpm)
     if any(guides.digest(src / name) != digest for name, digest in hashes.items()):
         raise ValueError("The test run changed submitted files")
     before = row.get("before")
@@ -394,7 +436,7 @@ def main():
     cases = json.loads((guides.JOB / "journeys.json").read_bytes())
     guides.ROOT.mkdir(exist_ok=True)
     pnpm = {}
-    if any(case["kind"] == "web" for case in cases.values()):
+    if any(case["kind"] == "web" or case.get("generate") for case in cases.values()):
         os.environ["PATH"] = str(theme.npm("node-linux-x64", theme.NODE)) + ":" + os.environ["PATH"]
     results = {}
     for key, case in cases.items():
@@ -404,9 +446,10 @@ def main():
         try:
             with tempfile.TemporaryDirectory(dir=guides.ROOT) as folder:
                 exercise(product, case, Path(folder), row, pnpm)
-                if row["passed"] and row["formatted"]:
+                export = [*row["formatted"], *row.get("generated", {})]
+                if row["passed"] and export:
                     with tarfile.open(guides.OUT / "formatted.tar", "a") as bundle:
-                        for name in row["formatted"]:
+                        for name in export:
                             path = Path(folder) / "candidate" / name
                             if path.resolve() != path or not path.is_file():
                                 raise ValueError("Unexpected formatted path")

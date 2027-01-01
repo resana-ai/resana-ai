@@ -1913,5 +1913,47 @@
       "apps/api/src/ahanroba_api/domain/replies.py",
       "apps/api/src/ahanroba_api/campaigns/replies.py"
     ]
+  },
+  "core-refine": {
+    "product": "resana-core",
+    "kind": "api",
+    "tests": [
+      "tests/unit/test_proofreading.py",
+      "tests/unit/test_short_corrections.py"
+    ],
+    "source": [
+      "src/resana_core/services/assist.py"
+    ]
+  },
+  "jooya-letter": {
+    "product": "jooya",
+    "kind": "api",
+    "tests": [
+      "tests/contract/test_mcp_tools.py",
+      "tests/integration/test_model.py",
+      "prompts/jooya/letter/eval.py"
+    ],
+    "source": [
+      "apps/api/src/jooya_api/ai/letter.py",
+      "apps/api/src/jooya_api/mcp/actions.py",
+      "prompts/jooya/letter/prompt.md"
+    ]
+  },
+  "ahanroba-confirm": {
+    "product": "ahanroba",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_confirm_return.py",
+      "apps/api/tests/integration/test_campaign_paging.py"
+    ],
+    "source": [
+      "apps/api/migrations/versions/0014_confirmed_return_date.py",
+      "apps/api/src/ahanroba_api/api/v1/outreach.py",
+      "apps/api/src/ahanroba_api/mcp/coverage.py",
+      "apps/api/src/ahanroba_api/models/campaigns.py",
+      "apps/api/src/ahanroba_api/schemas/work.py",
+      "apps/api/src/ahanroba_api/services/inbox.py"
+    ],
+    "generate": "inbox"
   }
 }

@@ -163,7 +163,7 @@ def workflow_revisions(task, pairs, revisions):
     assignments = {
         "hire-nav": {"niroo-weight", "niroo-owner", "niroo-weight+niroo-owner", "core-niroo-phone"},
         "applicant-nav": {"kadr-routing"},
-        "career-model": {"jaryan-schema"},
+        "career-model": {"jaryan-schema", "core-refine", "jooya-letter"},
     }
     allowed = assignments[task]
     cases = json.loads((SOURCE / "journeys.json").read_bytes())
