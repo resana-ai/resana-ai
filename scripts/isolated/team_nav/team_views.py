@@ -227,6 +227,8 @@ async def check_records(main, path, records):
 
 
 async def filter_list(page, main, base, product, records, phone, locale):
+    # The browser location includes the origin. Only the row hrefs are relative.
+    assert urlsplit(base).netloc and base == page.url
     path = urlsplit(base).path
     field = main.locator('[role="search"] input[type="search"]:visible')
     await expect(field).to_have_accessible_name(TEXT)
@@ -515,7 +517,7 @@ async def visit(page, product, web, records, unchanged, view):
     await command(page, phone, label)
     assert page.url == base
     step("filter")
-    chosen = await filter_list(page, main, path, product, records, phone, lang)
+    chosen = await filter_list(page, main, base, product, records, phone, lang)
     await expect(page).to_have_url(base)
     step("records")
     await open_record(page, main, base, product, chosen, records, phone, view)
@@ -585,7 +587,14 @@ async def switch(page, web, entry, locale, phone, language_index):
 async def diagnostic_counts(page, path, records):
     """Return counts only. Never include a URL, a title or a text snippet."""
     main = page.locator("main:visible")
+    location = urlsplit(page.url)
     return {
+        "on_directory": int(location.path == path),
+        "has_query": int(bool(location.query)),
+        "search_boxes": await main.locator('[role="search"] input[type="search"]:visible').count(),
+        "search_matches_query": await main.locator('[role="search"] input[type="search"]:visible').evaluate_all(
+            """fields => fields.filter(field => field.value === (new URLSearchParams(location.search).get("q") ?? "")).length"""
+        ),
         "mains": await main.count(),
         "headings": await main.locator("h1:visible").count(),
         "directory_links": await record_links(main, path).count(),
