@@ -327,6 +327,7 @@ def collect(labels, inputs, prepared, canonical):
         "work_year_direction", "work_budget",
         "work_prefix", "work_year_changes", "work_glyphs", "work_repeated", "work_glyph_context",
         "work_bands", "work_columns", "work_column_records",
+        "work_values", "work_value_records", "work_extra_masks",
     )}
     for path, item in prepared.items():
         if not hasattr(item, "document"):

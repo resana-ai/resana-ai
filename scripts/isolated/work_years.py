@@ -5,7 +5,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageFont, ImageOps
 
 from kadr_common.text import clean_fa, to_ascii_digits
 from kadr_intake import image_contacts as glyphs
@@ -259,6 +259,193 @@ def _agreement(rows, names, canonical, allow_suffix):
     return choices[0] if len(choices) == 1 else None
 
 
+def _verify_mask(totals, gray, observation, deadline):
+    band, dates, strength = observation
+    if strength != "single":
+        return strength
+    started = time.monotonic()
+    extra = _read_page(gray, 180, deadline)
+    counters = totals["work_extra_masks"]
+    counters["elapsed_ms"] += round((time.monotonic() - started) * 1000)
+    if not extra:
+        outcome = "cutoff"
+    elif not extra[2]:
+        outcome = "unconfirmed"
+    elif extra[2] != {dates} or len(extra[3]) != 1:
+        outcome = "disagreement"
+    elif any(abs(a - b) > 3 for a, b in zip(band, next(iter(extra[3])), strict=True)):
+        outcome = "displaced"
+    else:
+        outcome = "extended"
+    counters[outcome] += 1
+    return outcome
+
+
+def _split_rtl(part):
+    """Require a solitary two-dot separator in consistent positions in both masks."""
+    if not 10 <= part.height <= 100 or part.width < part.height * 2:
+        return None
+    splits = []
+    for cutoff in (120, 155):
+        mask = part.point(lambda px: 255 if px < cutoff else 0)
+        spans = list(glyphs._runs(mask.getprojection()[0]))
+        candidates = []
+        for left, right in spans[1:-1]:
+            if right - left > 0.30 * part.height:
+                continue
+            if min(left, part.width - right) < part.height * 0.55:
+                continue
+            strip = mask.crop((left, 0, right, part.height))
+            dots = list(glyphs._runs(strip.getprojection()[1]))
+            if len(dots) != 2:
+                continue
+            if not 0.3 <= (dots[1][1] - dots[0][0]) / part.height <= 0.8:
+                continue
+            if any(b - a > 0.24 * part.height for a, b in dots):
+                continue
+            candidates.append((left, right))
+        if len(candidates) != 1:
+            return None
+        splits.append(candidates[0])
+    if any(abs(x - y) > 2 for x, y in zip(*splits, strict=True)):
+        return None
+    parts = []
+    for start, end in ((0, min(x for x, _ in splits)), (max(y for _, y in splits), part.width)):
+        raw = part.crop((start, 0, end, part.height))
+        box = raw.point(lambda px: 255 if px < 155 else 0).getbbox()
+        if not box or box[3] - box[1] < 0.45 * part.height:
+            return None
+        parts.append(raw.crop(box))
+    return parts
+
+
+def _word_shape(row, reading):
+    """Compare a literal OCR reading with the corresponding ink, never with a word list."""
+    if not 2 <= len(reading) <= 80 or not 10 <= row.height <= 96:
+        return None
+    observed = ImageOps.invert(ImageOps.autocontrast(row))
+    target = min(500, row.width), 32
+    observed = observed.resize(target, Image.Resampling.BILINEAR)
+    ink = sum(observed.tobytes())
+    best = None
+    for path in glyphs._SYSTEM_FONTS + ARABIC_FONTS:
+        if not path.is_file():
+            continue
+        try:
+            font = ImageFont.truetype(path, 40)
+            mask = font.getmask(reading, mode="L", direction="rtl")
+            box = mask.getbbox()
+            if not box:
+                continue
+            ratio = (box[2] - box[0]) / (box[3] - box[1])
+            if abs(row.width / row.height / ratio - 1) > 0.12:
+                continue
+            ref = Image.frombytes("L", mask.size, bytes(mask)).crop(box)
+            ref = ref.resize(target, Image.Resampling.BILINEAR)
+            error = sum(ImageChops.difference(observed, ref).tobytes())
+            distance = error / max(1, ink + sum(ref.tobytes()))
+            best = distance if best is None else min(distance, best)
+        except (OSError, ValueError, KeyError):
+            continue
+    return best
+
+
+_FIELDS = {"role": _ROLES, "company": _COMPANIES}
+
+
+def _strips(part, lines, canonical, deadline, stats):
+    strips = _split_rtl(part)
+    if not strips:
+        stats["no_stable_separator"] += 1
+        return None
+    value, label = strips
+    marked = Counter()
+    for frame in lines:
+        if len(frame) != 1 or frame[0].count(":") != 1:
+            continue
+        for key, names in _FIELDS.items():
+            if _labeled(frame[0], {name for name in names if not name.isascii()}):
+                marked[key] += 1
+    titles = _read_panel([label], "7", False, deadline)
+    for title in titles:
+        for key, names in _FIELDS.items():
+            if not title.isascii() and title.strip() in names:
+                marked[key] += 1
+    if len(marked) != 1:
+        stats["unclear_label"] += 1
+        return None
+    key = next(iter(marked))
+    readings = []
+    for scale in (False, True):
+        for word in _read_panel([value], "7", scale, deadline):
+            if (2 <= len(word) <= 80 and word.count(":") == 0
+                    and any(c.isalpha() for c in word) and not any(c.isdecimal() for c in word)):
+                readings.append(word)
+    stats[key + (" repeated_label" if marked[key] >= 2 else " single_label")] += 1
+    return key, value, Counter(canonical("name", word) for word in readings), marked[key], readings
+
+
+def _field_trials(reads, strips, canonical, deadline, stats):
+    trials = {}
+    for key, labels in _FIELDS.items():
+        base = _agreement(reads, labels, canonical, False)
+        available = [entry for entry in strips if entry and entry[0] == key]
+        if len(available) != 1:
+            stats[key + " strip_unavailable"] += 1
+            trials[key] = (base, base, None, None)
+            continue
+        _, crop, isolated, n_labels, raw = available[0]
+        votes = Counter()
+        for frame in reads:
+            words = [word for line in frame if line.count(":") == 1 and (word := _labeled(line, labels))]
+            if len(words) == 1:
+                raw.extend(words)
+                votes[canonical("name", words[0])] += 1
+        choices = {word for word, count in votes.items() if word and count >= 2}
+        choices.update(word for word, count in isolated.items()
+                       if word and (votes[word] or (count >= 2 and n_labels >= 2)))
+        joined = next(iter(choices)) if len(choices) == 1 else None
+        verified = joined if joined and isolated[joined] else None
+        shape = None
+        if joined and time.monotonic() < deadline:
+            distances = [_word_shape(crop, word) for word in dict.fromkeys(raw)
+                         if canonical("name", word) == joined]
+            shape = min((distance for distance in distances if distance is not None), default=None)
+        trials[key] = (base, joined, verified, shape)
+    return trials
+
+
+def _value_trials(totals, parts, native, scaled, reads, strength, source, dates, expected,
+                  canonical, deadline):
+    started = time.monotonic()
+    stats = totals["work_values"]
+    strips = [_strips(part, [first, second], canonical, deadline, stats)
+              for part, first, second in zip(parts[-2:], native, scaled, strict=True)]
+    results = _field_trials(reads, strips, canonical, deadline, stats)
+    stats["elapsed_ms"] += round((time.monotonic() - started) * 1000)
+    if time.monotonic() >= deadline:
+        stats["cutoff"] += 1
+        return
+    variants = {"base": [], "joined": [], "verified": []}
+    for (field, trial), correct in zip(results.items(), expected[:2], strict=True):
+        _, joined, _, distance = trial
+        for tag, found in zip(variants, trial[:3], strict=True):
+            state = "exact" if found == correct else "wrong" if found else "missing"
+            variants[tag].append(state)
+            stats[f"{field} {tag} {state}"] += 1
+        if joined:
+            error = "unavailable" if distance is None else str(int(distance * 10))
+            accuracy = "exact" if joined == correct else "wrong"
+            stats[f"{field} rendering {error} {accuracy}"] += 1
+    for tag, fields in variants.items():
+        state = " ".join(fields)
+        if dates != expected[2:]:
+            state += " wrong_calendar"
+        stats[f"{tag} {state}"] += 1
+        if "missing" not in fields:
+            totals["work_value_records"][f"{tag} {strength} {source} {state}"] += 1
+
+
 def columns(totals, gray, observation, expected, original, canonical, deadline):
     """Compare bounded diagnostic readings independently of the timed product path."""
     band, dates, strength = observation
@@ -306,6 +493,9 @@ def columns(totals, gray, observation, expected, original, canonical, deadline):
             totals["work_columns"][variant + " " + category] += 1
             if "missing" not in state:
                 totals["work_column_records"][f"{variant} {strength} {source} {category}"] += 1
+    checked = _verify_mask(totals, gray, observation, deadline)
+    _value_trials(totals, parts, single, bigger, variants["six"], checked, source, dates,
+                  expected[0], canonical, deadline)
 
 
 def measure(totals, gray, expected, original, canonical, deadline):
