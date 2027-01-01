@@ -140,6 +140,12 @@ async def menus(page, triggers, mobile, view):
             await expect(item).to_be_focused()
             await settle(page)
             await target(item)
+        await page.keyboard.press("Control+k")
+        await settle(page)
+        await expect(page.locator('[role="dialog"]:visible')).to_have_count(0)
+        await expect(menu).to_be_visible()
+        await expect(items.first).to_be_focused()
+        view["menu_guards"] += 1
         await escape(page, menu, trigger)
         view["menus"] += 1
 
@@ -193,6 +199,13 @@ async def rail(page, product, mobile, path, labels):
     await field.fill("No such section 8237")
     await expect(nav.get_by_role("status")).to_be_visible()
     await expect(nav.locator("li a")).to_have_count(0)
+    if mobile:
+        await expect(field).to_be_focused()
+        await page.keyboard.press("Control+k")
+        await settle(page)
+        await expect(page.locator(".rcp-panel")).to_have_count(0)
+        await expect(field).to_be_focused()
+        await expect(field).to_have_value("No such section 8237")
     await page.keyboard.press("Escape")
     await expect(field).to_have_value("")
     await expect(field).to_be_focused()
@@ -201,7 +214,7 @@ async def rail(page, product, mobile, path, labels):
         await escape(page, drawer, opener)
 
 
-async def commands(page, product, mobile, labels, path):
+async def open_command(page, product, mobile):
     account = product == "shafaf"
     if account:
         opener = page.locator("main#main:visible > nav button[aria-keyshortcuts]")
@@ -217,8 +230,14 @@ async def commands(page, product, mobile, labels, path):
     await expect(dialog).to_have_accessible_name(TEXT)
     field = dialog.get_by_role("searchbox") if account else dialog.locator("input.rcp-input")
     await expect(field).to_be_focused()
+    await expect(field).to_have_value("")
+    return opener, dialog, field
+
+
+async def commands(page, product, mobile, labels, path):
+    opener, dialog, field = await open_command(page, product, mobile)
     await field.fill("No such section 8237")
-    if account:
+    if product == "shafaf":
         await expect(dialog.get_by_role("status")).to_be_visible()
         await field.fill(labels["nav"]["me"])
         await page.keyboard.press("ArrowDown")
@@ -230,6 +249,27 @@ async def commands(page, product, mobile, labels, path):
         await page.keyboard.press("Shift+Tab")
         await expect(field).to_be_focused()
     await escape(page, dialog, opener)
+
+
+async def command_history(page, product, lang, labels, web, mobile, url, title, view):
+    """Traverse the real link's history entries with an unfinished command."""
+    _, dialog, field = await open_command(page, product, mobile)
+    await field.fill("No such section 8237")
+    await expect(field).to_have_value("No such section 8237")
+    if product == "shafaf":
+        await expect(dialog.get_by_role("status")).to_be_visible()
+    else:
+        await expect(dialog.get_by_role("option")).to_have_count(0)
+    await page.go_back(wait_until="commit")
+    home = web + local(lang, receipt.START[product])
+    await destination(page, home, lang, home_title(product, labels))
+    await expect(dialog).to_be_hidden()
+    await page.go_forward(wait_until="commit")
+    await destination(page, url, lang, title)
+    await expect(dialog).to_be_hidden()
+    opener, dialog, _ = await open_command(page, product, mobile)
+    await escape(page, dialog, opener)
+    view["command_history"] = True
 
 
 async def geometry(stage):
@@ -346,11 +386,12 @@ async def drafts(page, product, web, labels, lang, records, mobile):
     return first, row(first)
 
 
-async def draft_detail(page, product, lang, labels, web, first, link, mobile, done):
+async def draft_detail(page, product, lang, labels, web, first, link, mobile, done, view):
     path = local(lang, receipt.START[product])
     url = web + path + "/" + first["id"]
     await press(page, link, mobile)
     main = await destination(page, url, lang, first["title"])
+    await command_history(page, product, lang, labels, web, mobile, url, first["title"], view)
     if product == "tavan":
         control = main.locator('input[name="deadline_days"]:visible')
         previous = str(first["deadline"])
@@ -418,7 +459,7 @@ async def draft_detail(page, product, lang, labels, web, first, link, mobile, do
     await expect(link).to_have_text(first["title"], use_inner_text=True)
 
 
-async def contributions(page, lang, labels, web, records, mobile, done):
+async def contributions(page, lang, labels, web, records, mobile, done, view):
     main = page.locator("main#main:visible")
     rows = main.get_by_test_id("contribution-interview")
     await expect(rows).to_have_count(2)
@@ -429,7 +470,8 @@ async def contributions(page, lang, labels, web, records, mobile, done):
         await expect(row.get_by_text(me["statusValue"]["pending_moderation"], exact=True)).to_be_visible()
     done("records")
     item = records[0 if lang == "en" else 1]
-    opener = rows.filter(has_text=item["story"]).get_by_role("button", name=me["editInterview"], exact=True)
+    selected = rows.filter(has_text=item["story"])
+    opener = selected.get_by_role("button", name=me["editInterview"], exact=True)
     dialog = page.get_by_role("dialog", name=me["editInterview"], exact=True)
     description = dialog.locator('textarea[maxlength="3000"]')
     save = dialog.locator('button[type="submit"]')
@@ -450,11 +492,27 @@ async def contributions(page, lang, labels, web, records, mobile, done):
         await travel(page, description)
     await description.fill(item["story"] + (" نسخه دوم" if lang == "fa" else " Revised."))
     await expect(save).to_be_enabled()
-    await page.keyboard.press("Escape")
-    await expect(dialog).to_be_hidden()
+    await escape(page, dialog, opener)
+    view["edit_focus_returns"] = 1
     await open_editor()
-    await page.keyboard.press("Escape")
-    await expect(dialog).to_be_hidden()
+    await escape(page, dialog, opener)
+    view["edit_focus_returns"] += 1
+
+    delete = selected.get_by_role("button", name=labels["common"]["delete"], exact=True)
+    await press(page, delete, mobile)
+    alert = page.get_by_role("alertdialog", name=me["deleteOne"], exact=True)
+    cancel = alert.get_by_role("button", name=labels["common"]["cancel"], exact=True)
+    confirm = alert.get_by_role("button", name=labels["common"]["delete"], exact=True)
+    await expect(cancel).to_be_focused()
+    await page.keyboard.press("Tab")
+    await expect(confirm).to_be_focused()
+    await page.keyboard.press("Shift+Tab")
+    await expect(cancel).to_be_focused()
+    await press(page, cancel, mobile)
+    await expect(alert).to_be_hidden()
+    await expect(delete).to_be_focused()
+    await expect(rows).to_have_count(2)
+    view["delete_cancel_return"] = True
     done("form")
     account = main.locator('nav a[aria-current="page"]')
     path = local(lang, "/me")
@@ -494,6 +552,8 @@ async def visit(page, product, web, issuer, email, password, records, messages, 
     await languages(page, product, web, lang, messages, mobile, view)
     done("language")
     await rail(page, product, mobile, path, labels)
+    if mobile and product != "shafaf":
+        view["drawer_shortcut_guard"] = True
     done("navigation")
     await commands(page, product, mobile, labels, path)
     assert page.url == home
@@ -504,11 +564,13 @@ async def visit(page, product, web, issuer, email, password, records, messages, 
     await text_links(page, product, web, lang, labels, mobile, names, view)
     done("text-links")
     if product == "shafaf":
-        await contributions(page, lang, labels, web, records, mobile, done)
+        await command_history(page, product, lang, labels, web, mobile,
+                              web + local(lang, receipt.ROUTES[product][0]), labels["me"]["contributions"], view)
+        await contributions(page, lang, labels, web, records, mobile, done, view)
     else:
         first, link = await drafts(page, product, web, labels, lang, records, mobile)
         done("records")
-        await draft_detail(page, product, lang, labels, web, first, link, mobile, done)
+        await draft_detail(page, product, lang, labels, web, first, link, mobile, done, view)
     view["records"] = len(records)
     await settle(page)
     await expect(page).to_have_url(home)
@@ -522,7 +584,7 @@ async def visit(page, product, web, issuer, email, password, records, messages, 
 async def device(browser, product, issuer, web, email, password, records, messages, unchanged, lang, width):
     mobile = width == 375
     view = {
-        "key": f"{lang}-{width}", "step": "signin", "verified": [], "menus": 0, "switches": 0,
+        "key": f"{lang}-{width}", "step": "signin", "verified": [], "menus": 0, "menu_guards": 0, "switches": 0,
         "pins": 0, "destinations": 0, "callbacks": 0, "signins": 0,
         "blocked": 0, "page_errors": 0, "http_errors": 0,
     }

@@ -55,6 +55,12 @@ def complete(product, row):
             view.get("step") == "complete"
             and view.get("verified") == list(STEPS)
             and view.get("menus") == menu_count(product, key.endswith("-375"))
+            and view.get("menu_guards") == view["menus"]
+            and view.get("command_history") is True
+            and (product == "shafaf" or not key.endswith("-375") or view.get("drawer_shortcut_guard") is True)
+            and (product != "shafaf" or (
+                view.get("edit_focus_returns") == 2 and view.get("delete_cancel_return") is True
+            ))
             and view.get("switches") == 2
             and view.get("pins") == view.get("destinations") == 2
             and view.get("records") == 2

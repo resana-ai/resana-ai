@@ -59,6 +59,14 @@ async def layout(page):
     assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
+async def command_blocked(page, control):
+    await expect(control).to_be_focused()
+    await page.keyboard.press("Control+k")
+    await layout(page)
+    await expect(page.locator(".rcp-panel")).to_have_count(0)
+    await expect(control).to_be_focused()
+
+
 async def destination(page, url, lang, title):
     await expect(page).to_have_url(url, timeout=14_000)
     await expect(page.locator("html")).to_have_attribute("lang", lang)
@@ -125,6 +133,9 @@ async def rail(page, header, shell, mobile, current, target, title):
     await search.fill("zzzz-no-matching-section")
     await expect(nav.get_by_role("status")).to_be_visible()
     await expect(nav.locator("li a")).to_have_count(0)
+    if mobile:
+        await command_blocked(page, search)
+        await expect(search).to_have_value("zzzz-no-matching-section")
     await page.keyboard.press("Escape")
     await expect(search).to_have_value("")
     await expect(search).to_be_focused()
@@ -432,6 +443,9 @@ async def run_case(page, product, messages, base, issuer, email, password, first
     shortcut = menu.locator(f'a[href="{route(quick)}"]')
     await expect(shortcut).to_be_visible()
     await expect(shortcut).to_have_accessible_name(re.compile(r"\S"))
+    await page.keyboard.press("Home")
+    await command_blocked(page, menu.locator('[role^="menuitem"]:visible:not([aria-disabled="true"])').first)
+    view["menu_shortcut_guard"] = True
     await escape(page, menu, feature)
     await press(page, feature, mobile)
     await press(page, shortcut, mobile, menu=True)
@@ -440,11 +454,30 @@ async def run_case(page, product, messages, base, issuer, email, password, first
 
     await rail(page, header, shell, mobile, route(quick), route(next_page), shell[next_page])
     await expect_page(next_page)
+    if mobile:
+        view["drawer_shortcut_guard"] = True
     done("navigation")
     await command(page, header, mobile, shell[home], choose=False)
     done("command-dialog")
     await command(page, header, mobile, shell[home], choose=True)
     await expect_page(home)
+    # Use the history entry just created by selecting the real command.
+    opener = header.locator("button.rcp-compact:visible" if mobile else "button.rcp-field:visible")
+    await press(page, opener, mobile)
+    palette = page.locator('.rcp-panel[role="dialog"]')
+    query = palette.get_by_role("combobox")
+    await expect(query).to_be_focused()
+    await query.fill("zzzz-history")
+    await expect(palette.get_by_role("option")).to_have_count(0)
+    await expect(query).to_have_value("zzzz-history")
+    await page.go_back(wait_until="commit")
+    await expect_page(next_page)
+    await expect(palette).to_be_hidden()
+    await page.go_forward(wait_until="commit")
+    await expect_page(home)
+    await expect(palette).to_be_hidden()
+    await command(page, header, mobile, shell[home], choose=False)
+    view["command_history"] = True
     done("command-return")
     await panel_routes(page, product, lang, labels, base, start, mobile, view, done)
 
@@ -491,6 +524,8 @@ async def run_case(page, product, messages, base, issuer, email, password, first
                 await page.keyboard.press(key)
                 await expect(control).to_be_focused()
                 await reachable(control)
+        await command_blocked(page, cancel)
+        view["archive_shortcut_guard"] = True
         done("dialog-order")
         await escape(page, alert, opener)
         await press(page, opener, mobile)
@@ -600,6 +635,9 @@ async def inspect_workspace(product, repo, issuer, base, email, password, first,
                                        first, second, lang, width, done, item, open_context)
                         await layout(page)
                         assert not errors and not blocked and len(context.pages) == 1
+                        assert item["menu_shortcut_guard"] and item["command_history"]
+                        assert width != 375 or item["drawer_shortcut_guard"]
+                        assert product != "tik" or item["archive_shortcut_guard"]
                         assert item["verified"] == list(expected)
                         item.update(passed=True, phase="complete")
                 except Exception as error:
