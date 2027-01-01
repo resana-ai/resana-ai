@@ -497,8 +497,12 @@ async def test_public_intake(stack, factory, monkeypatch):
         report["checks"] = gates(report)
         if report["split"] == "development":
             import shapes
+            import form_survey
 
             save(report, "contact_layout")
+            if hasattr(form_survey.years, "_find"):
+                report["form_survey"] = form_survey.report(inputs, parsed, labels, canonical)
+                save(report, "column_layout")
             report["structure"] = shapes.collect(labels, inputs, parsed, canonical)
         save(report, "measured")
     except Exception as error:
