@@ -11,7 +11,8 @@ parser implementation informed the generator.
 | Split | Fixed seed (hex) | Intended use |
 | --- | --- | --- |
 | `development` | `dc7d35a190df40d78e9855647a02a18e` | Debug the pipeline, inspect failures and settle the scoring rules. |
-| `holdout` | `83e21cb487b34c959a0d62fde65a3b14` | Measure one frozen candidate independently of development. |
+| `holdout` | `83e21cb487b34c959a0d62fde65a3b14` | First independent assessment, now a regression sample. |
+| `confirmation` | `2f9b631f00f074118ab0f84935e860df` | New population, reserved for one frozen public revision. |
 
 Before opening the holdout, record the application commit, corpus and scorer
 revisions, dependency versions, matching rules, workload and timing boundaries.
@@ -22,10 +23,21 @@ holdout makes it a regression set. A new independent claim then needs a fresh
 predeclared holdout.
 
 The seeds and construction are public. Independence depends on keeping holdout
-results out of development decisions. Both splits share the same professions
+results out of development decisions. All splits share the same professions
 and document styles, so this measures generalization to different synthetic
 people within that design. It cannot establish performance on arbitrary real
 applicants or replace a separately reviewed human evaluation.
+
+## Confirmation protocol
+
+The confirmation sample uses 21 additional family names and a separate
+synthetic phone prefix. We drew the seed once before generating any files.
+The professions, layouts, scan degradation, pair allocation and eleven
+acceptance checks stay fixed. The job will accept only an exact, published
+Kadr main commit. Run it once after both earlier populations pass on that
+commit. Record an infrastructure interruption as such. Keep every completed
+result, including a failure. No contact or layout diagnostics run on this
+split.
 
 ## First holdout outcome
 

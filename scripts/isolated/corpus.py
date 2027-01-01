@@ -25,6 +25,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 SEEDS = {
     "development": "dc7d35a190df40d78e9855647a02a18e",
     "holdout": "83e21cb487b34c959a0d62fde65a3b14",
+    "confirmation": "2f9b631f00f074118ab0f84935e860df",
 }
 KINDS = ("pdf", "docx", "scan")
 FONTS = ("Noto Naskh Arabic", "DejaVu Sans", "FreeSerif")
@@ -100,6 +101,15 @@ FAMILIES = {
         ("قدیری", "ghadiri"), ("خسروی", "khosravi"), ("نعمتی", "nemati"),
         ("باقری", "bagheri"), ("مهدی‌زاده", "mehdizadeh"), ("شاکری", "shakeri"),
         ("حمیدی", "hamidi"), ("شجاعی", "shojaei"), ("رحیمی", "rahimi"),
+    ),
+    "confirmation": (
+        ("رضایی", "rezaei"), ("دادگر", "dadgar"), ("مجیدی", "majidi"),
+        ("معصومی", "masoumi"), ("عظیمی", "azimi"), ("فلاحی", "fallahi"),
+        ("بختیاری", "bakhtiari"), ("جمالی", "jamali"), ("اکرم‌پور", "akrampour"),
+        ("عباس‌زاده", "abbaszadeh"), ("آشتیانی", "ashtiani"), ("وثوقی", "vosoughi"),
+        ("انصاری", "ansari"), ("خشایار", "khashayar"), ("زاهدی", "zahedi"),
+        ("شهبازی", "shahbazi"), ("راستگو", "rastgoo"), ("زمانی", "zamani"),
+        ("ابراهیمی", "ebrahimi"), ("میرزاپور", "mirzapour"), ("مهرابی", "mehrabi"),
     ),
 }
 CITIES = ("تهران", "کرج", "اصفهان", "مشهد", "شیراز", "تبریز", "ساری", "قزوین",
@@ -191,7 +201,7 @@ def population(split: str) -> list[Person]:
     rng.shuffle(twins)
     numbers = rng.sample(range(10_000, 100_000), 240)
     mail_tags = rng.sample(range(100, 1000), 240)
-    prefix = "090005" if split == "development" else "090006"
+    prefix = {"development": "090005", "holdout": "090006", "confirmation": "090007"}[split]
     people = []
     for i, number in enumerate(numbers):
         source = twins[i - 216] if i >= 216 else i

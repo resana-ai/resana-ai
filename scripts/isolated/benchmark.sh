@@ -5,7 +5,7 @@ umask 077
 cd /work
 [[ $(id -u) == 0 && -s .resana-opensandbox && ! -e /var/run/docker.sock ]]
 [[ -z "${GITHUB_TOKEN:-}${GH_TOKEN:-}${OPENROUTER_API_KEY:-}" ]]
-[[ $# == 1 && ($1 == development || $1 == holdout) ]]
+[[ $# == 1 && ($1 == development || $1 == holdout || $1 == confirmation) ]]
 export DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC
 export UV_PYTHON_DOWNLOADS=never PYTHONDONTWRITEBYTECODE=1
 python job/benchmark.py fetch "$1"

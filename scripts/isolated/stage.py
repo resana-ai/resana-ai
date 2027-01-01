@@ -351,11 +351,11 @@ def main():
         if task == "benchmark":
             sample = os.environ.get("SAMPLE", "development")
             candidate = os.environ.get("CANDIDATE", "")
-            if previews and sample == "holdout":
+            if previews and sample != "development":
                 raise ValueError("Holdouts must use a published main revision")
-            if sample not in {"development", "holdout"}:
+            if sample not in {"development", "holdout", "confirmation"}:
                 raise ValueError("Unknown sample")
-            if (candidate or sample == "holdout") and candidate != revisions["kadr"]:
+            if (candidate or sample != "development") and candidate != revisions["kadr"]:
                 raise ValueError("Freeze the benchmark candidate at the current public Kadr revision")
             shutil.copyfile(SOURCE / "corpus.py", JOB / "corpus.py")
             if sample == "development":
