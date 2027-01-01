@@ -80,6 +80,8 @@ def database(product):
                 "TEST_DISPOSABLE_POSTGRES": f"postgresql+asyncpg://{host}/{db}",
                 product.upper() + "_TEST_PG_ADMIN": f"postgresql://{host}/postgres",
             }
+            if product == "tajrobe":
+                urls["TEST_DATABASE_URL"] = urls["TEST_DISPOSABLE_POSTGRES"]
             if product == "niroo":
                 urls["NIROO_TEST_PG_ADMIN"] = f"postgresql+asyncpg://{host}/postgres"
             with ExitStack() as stack:

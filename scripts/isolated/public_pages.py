@@ -1,5 +1,6 @@
 """Exercise the public Next.js site with a fresh visitor for each locale and device."""
 
+import re
 from urllib.parse import urlsplit
 
 from playwright.sync_api import Error as BrowserError, TimeoutError as BrowserTimeout, expect
@@ -138,7 +139,19 @@ def menu(page, origin, row, native, phone):
     toggle = page.locator("nav details > summary:visible" if native else ".feature-menu-trigger:visible")
     toggle.wait_for()
     header = toggle.locator("xpath=ancestor::*[self::header or self::nav[contains(@class,'public-nav')]][1]")
-    controls = header.locator("a[href]:visible, button:visible, summary:visible")
+    # A skip link that only appears on focus must be measured while focused.
+    skip = header.locator('a.sr-only[href="#main"]')
+    if skip.count():
+        row["step"] = "skip_link"
+        expect(skip).to_have_count(1)
+        tab_to(page, skip)
+        expect(skip).to_be_focused()
+        expect(page.locator("#main")).to_have_count(1)
+        require(bool(skip.inner_text().strip()), "unlabeled_skip")
+        fits(skip, hit=True)
+        row["steps"].append("skip_link")
+    row["step"] = "header_geometry"
+    controls = header.locator('a[href]:not(.sr-only[href="#main"]):visible, button:visible, summary:visible')
     counts["header_controls"] = controls.count()
     fits(controls)
     fits(toggle, hit=True)
@@ -275,17 +288,25 @@ def visit(context, origin, product, row, phone):
     def page_error(_error):
         counts["page_errors"] += 1
 
+    def document(response):
+        if response.request.is_navigation_request():
+            counts["status_" + str(response.status)] = counts.get("status_" + str(response.status), 0) + 1
+
+    page.on("response", document)
     page.on("pageerror", page_error)
     lang = row["locale"]
     for attempt in range(2):
         row["step"] = "landing" if attempt == 0 else "return_landing"
         response = page.goto(origin + row["path"])
         require(response is not None and response.status == 200, "landing_response")
+        row["step"] = "heading"
         heading = page.locator("h1:visible").first
         heading.wait_for()
         require(heading.inner_text().strip(), "empty_heading")
+        row["step"] = "language"
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(page.locator("html")).to_have_attribute("dir", "rtl" if lang == "fa" else "ltr")
+        row["step"] = "drawing"
         page.locator(".iso-stage svg.iso-scene[data-live]").first.wait_for()
         layout(page)
         counts["headings"] = page.locator("h1:visible").count()
@@ -329,8 +350,18 @@ def exercise(browser, origin, product, report):
                 row["error"] = "timeout"
             except AssertionError:
                 row["error"] = "control_state"
-            except BrowserError:
+            except BrowserError as exc:
                 row["error"] = "browser"
+                detail = str(exc)
+                reason = re.search(r"net::(ERR_[A-Z_]{2,60})\b", detail)
+                if reason:
+                    row["reason"] = reason[1]
+                elif "strict mode violation" in detail:
+                    row["reason"] = "ambiguous_selector"
+                elif "interrupted by another navigation" in detail:
+                    row["reason"] = "navigation_interrupted"
+                elif "Execution context was destroyed" in detail:
+                    row["reason"] = "navigation_replaced_page"
             finally:
                 if context is not None:
                     context.close()

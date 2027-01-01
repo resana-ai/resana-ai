@@ -518,5 +518,101 @@
       "src/resana_core/web/static/when.js",
       "src/resana_core/web/static/copilot.js"
     ]
+  },
+  "tik-channels": {
+    "product": "tik",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/app/[locale]/(app)/settings/settings-channels.test.ts",
+      "apps/web/src/i18n/messages.test.ts"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/settings/actions.ts",
+      "apps/web/src/i18n/messages/en.json",
+      "apps/web/src/i18n/messages/fa.json"
+    ],
+    "prettier": true
+  },
+  "tik-days": {
+    "product": "tik",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/unit/test_report_dates.py"
+    ],
+    "source": [
+      "apps/api/src/tik_api/domain/report_html.py"
+    ]
+  },
+  "vaght-copies": {
+    "product": "vaght",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/integration/test_event_type_copies.py",
+      "apps/api/tests/integration/test_public_projection.py",
+      "apps/api/tests/integration/test_booking_approval.py"
+    ],
+    "source": [
+      "apps/api/src/vaght_api/api/v1/host.py"
+    ]
+  },
+  "jaryan-guide": {
+    "product": "jaryan",
+    "kind": "web",
+    "web": "services/jaryan-web",
+    "tests": [
+      "services/jaryan-web/src/components/guide-browser.test.tsx"
+    ],
+    "source": [
+      "services/jaryan-web/src/components/guide-art.tsx"
+    ]
+  },
+  "separ-prices": {
+    "product": "separ",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/terms-roundtrip.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/mutations.ts"
+    ]
+  },
+  "vitrin-facts": {
+    "product": "vitrin",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/fact-roundtrip.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/lib/facts.ts",
+      "apps/web/src/lib/mutations.ts",
+      "apps/web/src/app/[locale]/(app)/facts/fact-form.tsx",
+      "apps/web/src/app/[locale]/(app)/facts/page.tsx",
+      "apps/web/src/app/[locale]/(app)/import/[id]/page.tsx"
+    ]
+  },
+  "tajrobe-away": {
+    "product": "tajrobe",
+    "kind": "web",
+    "web": "apps/web",
+    "tests": [
+      "apps/web/src/components/away-roundtrip.test.tsx"
+    ],
+    "source": [
+      "apps/web/src/app/[locale]/(app)/mentor/page.tsx"
+    ]
+  },
+  "tajrobe-return": {
+    "product": "tajrobe",
+    "kind": "api",
+    "tests": [
+      "apps/api/tests/test_vacation_return.py"
+    ],
+    "source": [
+      "apps/api/src/tajrobe_api/services/availability_engine.py",
+      "apps/api/src/tajrobe_api/services/onboarding_service.py"
+    ]
   }
 }
